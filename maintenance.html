@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>COPM DPI — Sedang diperbarui</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+    font-family: 'Inter Tight', system-ui, sans-serif; color: #0F172A;
+    background:
+      radial-gradient(800px 400px at 85% -10%, rgba(56,189,248,.18), transparent 70%),
+      radial-gradient(700px 360px at 10% 110%, rgba(251,191,36,.18), transparent 70%),
+      linear-gradient(180deg, #F8FAFC, #F1F5FB);
+  }
+  em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; }
+  .kartu {
+    position: relative; overflow: hidden; width: 100%; max-width: 560px; border-radius: 28px; padding: 1.5px;
+    background: linear-gradient(135deg, #233A90, #38BDF8 55%, #FBBF24);
+  }
+  .isi { border-radius: 26.5px; padding: 40px 36px; background: linear-gradient(180deg, #FFFFFF, #FBFCFE); }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; color: #475569; }
+  h1 { margin: 28px 0 12px; font-size: clamp(30px, 6vw, 40px); line-height: 1.08; font-weight: 500; letter-spacing: -.02em; }
+  p { margin: 0 0 12px; font-size: 16px; line-height: 1.55; color: #334155; }
+  .waktu {
+    display: inline-flex; gap: 8px; align-items: center; margin: 12px 0 20px; padding: 8px 14px; border-radius: 999px;
+    font-size: 14px; font-weight: 500; color: #92400E; background: linear-gradient(135deg, #FEF3C7, #FFEDD5);
+  }
+  .titik { width: 8px; height: 8px; border-radius: 999px; background: linear-gradient(135deg, #FBBF24, #F97316); animation: denyut 1.6s ease-in-out infinite; }
+  @keyframes denyut { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .titik { animation: none; } }
+  .kecil { font-size: 13px; color: #475569; }
+  svg.hias { position: absolute; right: -36px; top: -36px; opacity: .9; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #E2E8F0; background: radial-gradient(800px 400px at 85% -10%, rgba(56,189,248,.14), transparent 70%), linear-gradient(180deg, #0B1224, #0F172A); }
+    .isi { background: linear-gradient(180deg, #1E293B, #172036); }
+    p { color: #CBD5E1; } .meta, .kecil { color: #94A3B8; }
+  }
+</style>
+</head>
+<body>
+  <main class="kartu">
+    <div class="isi">
+      <svg class="hias" aria-hidden="true" width="180" height="180" viewBox="0 0 180 180">
+        <defs>
+          <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#233A90"/><stop offset="1" stop-color="#38BDF8"/></linearGradient>
+          <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+        </defs>
+        <circle cx="90" cy="90" r="80" fill="none" stroke="url(#a)" stroke-width="1.5" opacity=".35"/>
+        <circle cx="90" cy="90" r="58" fill="none" stroke="url(#a)" stroke-width="1.5" opacity=".55"/>
+        <circle cx="90" cy="90" r="36" fill="none" stroke="url(#b)" stroke-width="1.5" opacity=".75"/>
+        <circle cx="126" cy="90" r="7" fill="url(#b)"/>
+      </svg>
+      <div class="meta"><span>(COPM · Direktorat Pendidikan Internasional)</span><span>(IPB University)</span></div>
+      <h1>COPM sedang <em>pindah</em> ke versi baru.</h1>
+      <p>Kami memindahkan data ke sistem yang lebih cepat. Selama proses ini pengajuan surat dan desain belum bisa dibuat atau diubah.</p>
+      <span class="waktu"><span class="titik" aria-hidden="true"></span>[ISI TANGGAL], pukul [16.00–17.00] WIB</span>
+      <p>Pengajuan yang mendesak bisa dikirim lewat WhatsApp admin COPM dan akan dicatat ke sistem setelah selesai.</p>
+      <p class="kecil">Semua data lama aman. Muat ulang halaman ini setelah jam di atas.</p>
+    </div>
+  </main>
+</body>
+</html>
