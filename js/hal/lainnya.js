@@ -5,7 +5,6 @@ import { keluar } from '../app.js';
 
 export async function render(w, app) {
   const p = (app.ref && app.ref.pengaturan) || {};
-  const tautan = ((app.ref && app.ref.tautan) || []);
   w.innerHTML = `<h1>Lainnya</h1>
     <div class="dua-kolom"><div class="lebar">
       <form class="kartu pad" id="f-akun" novalidate style="display:flex;flex-direction:column;gap:12px"><h2>Akun saya</h2>
@@ -27,11 +26,9 @@ export async function render(w, app) {
         <div id="status-sistem" class="kecil redup"></div><button class="tombol hantu" id="btn-status" style="align-self:flex-start">Periksa status sistem</button></section>` : ''}
     </div><aside class="samping">
       ${p.folder_template_url ? `<a class="kartu pad" href="${esc(p.folder_template_url)}" target="_blank" rel="noopener" style="display:block;color:inherit"><h2>Format surat</h2><span class="redup kecil lanjut">Buka folder template di Drive</span></a>` : ''}
-      ${tautan.length ? `<section class="kartu" style="overflow:hidden"><div class="kartu-kepala"><h2>Tautan cepat</h2></div>${tautan.map(t => `<a class="baris-berkas tautan-cepat" href="${esc(t.url)}" target="_blank" rel="noopener"><span class="ikon-berkas ikon-favikon">${ikon('tautan')}${favikon(t.url)}</span><span class="potong">${esc(t.judul)}</span><span class="lanjut-panah" aria-hidden="true">↗</span></a>`).join('')}</section>` : ''}
       <button class="tombol" id="btn-keluar" style="align-self:flex-start">${ikon('keluar')} Keluar</button>
     </aside></div>`;
   $('#btn-keluar', w).onclick = keluar;
-  pasangFavikon(w);
   // akun
   try {
     const a = await api('akun');
@@ -78,19 +75,6 @@ export async function render(w, app) {
     try { const s = await api('statusSistem'); $('#status-sistem', w).innerHTML = `Versi ${esc(s.versi)} · ${Object.entries(s.jumlah).map(([k, v]) => `${k} ${v}`).join(' · ')}<br>Cermin Sheet terakhir: ${esc(s.meta.cermin_terakhir || '—')} · Cadangan terakhir: ${esc(s.meta.cadangan_terakhir || '—')}`; }
     catch (e) { toast(e.message, { galat: true }); }
   };
-}
-/** #11 Ikon tautan cepat: favicon situs tujuan lewat layanan favicon Google; gagal / ikon bawaan (≤16 px) → ikon tautan. */
-function favikon(url) {
-  let host = '';
-  try { const u = new URL(url); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch (e) {}
-  return host ? `<img class="favikon" alt="" width="22" height="22" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&amp;sz=64">` : '';
-}
-function pasangFavikon(w) {
-  w.querySelectorAll('img.favikon').forEach(img => {
-    const wadah = img.parentElement;
-    const cek = () => { if (img.naturalWidth > 16) wadah.classList.add('ada-favikon'); else img.remove(); };
-    if (img.complete) { if (img.naturalWidth) cek(); else img.remove(); } else { img.addEventListener('load', cek, { once: true }); img.addEventListener('error', () => img.remove(), { once: true }); }
-  });
 }
 function muatSkrip(src) {
   return new Promise((ok, gagal) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => gagal(new Error('Pustaka gagal dimuat.')); document.head.appendChild(s); });

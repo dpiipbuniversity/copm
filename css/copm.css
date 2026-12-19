@@ -247,21 +247,33 @@ table.tabel { width: 100%; border-collapse: collapse; font-size: 14px; }
 #f-komentar .tombol { flex: none; }
 #f-komentar textarea { flex: 1; resize: none; }
 
-/* ---- v2.1 halaman masuk: logo IPB (siluet) beranimasi pelan di belakang kartu ---- */
+/* ---- v2.3 halaman masuk: latar aurora bergradien + bingkai berkilau + isi muncul berurutan (hanya transform/opacity) ---- */
 .masuk-latar { min-height: 100vh; display: grid; place-items: center; padding: 24px; position: relative; overflow: hidden; isolation: isolate; }
-.latar-logo { position: absolute; inset: 0; display: grid; place-items: center; z-index: -1; pointer-events: none; }
-.latar-logo .logo-besar { width: min(78vw, 560px); height: auto; fill: var(--utama-a); opacity: .06; animation: napas 14s ease-in-out infinite; }
-.orbit-logo { position: absolute; width: min(118vw, 92vh, 900px); aspect-ratio: 1; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--utama-b) 30%, transparent);
-  animation: putar 90s linear infinite; }
-.orbit-logo span { position: absolute; width: 54px; height: 70px; display: block; animation: putar 90s linear infinite reverse; }
-.orbit-logo svg { width: 100%; height: 100%; }
-.orbit-logo .o1 { top: -35px; left: calc(50% - 27px); } .orbit-logo .o1 svg { fill: var(--hangat-a); }
-.orbit-logo .o2 { bottom: 12%; left: 4%; } .orbit-logo .o2 svg { fill: var(--langit); }
-.orbit-logo .o3 { bottom: 12%; right: 4%; } .orbit-logo .o3 svg { fill: var(--hangat-b); }
+.aurora { position: absolute; inset: -15%; z-index: -2; pointer-events: none; filter: blur(70px); }
+.aurora span { position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%; will-change: transform; }
+.aurora .a1 { left: -8%; top: -12%; background: radial-gradient(circle at 40% 40%, color-mix(in srgb, var(--langit) 55%, transparent), transparent 62%); animation: hanyut-a 26s ease-in-out infinite alternate; }
+.aurora .a2 { right: -12%; top: 10%; background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--utama-a) 42%, transparent), transparent 60%); animation: hanyut-b 32s ease-in-out infinite alternate; }
+.aurora .a3 { left: 22%; bottom: -24%; background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--hangat-a) 40%, transparent), transparent 60%); animation: hanyut-c 29s ease-in-out infinite alternate; }
+@keyframes hanyut-a { from { transform: translate(0, 0) scale(1); } to { transform: translate(14vmax, 8vmax) scale(1.15); } }
+@keyframes hanyut-b { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-12vmax, 10vmax) scale(.92); } }
+@keyframes hanyut-c { from { transform: translate(0, 0) scale(.95); } to { transform: translate(8vmax, -12vmax) scale(1.12); } }
+/* garis cahaya tipis yang menyapu pelan, kesan "modern" tanpa ramai */
+.kilau-garis { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background: linear-gradient(115deg, transparent 42%, color-mix(in srgb, var(--kartu-a) 70%, transparent) 50%, transparent 58%); background-size: 100% 100%; animation: sapu 9s ease-in-out infinite; }
+@keyframes sapu { 0% { transform: translateX(-60%); opacity: 0; } 30% { opacity: .55; } 60%, 100% { transform: translateX(60%); opacity: 0; } }
+.kartu-masuk { width: min(100%, 460px); position: relative; border-radius: 26px; padding: 1.5px; overflow: hidden; box-shadow: 0 30px 60px -32px rgba(35,58,144,.55); animation: pop .5s cubic-bezier(.2,.8,.2,1) both; }
+.kartu-masuk::before { content: ''; position: absolute; inset: -60%; background: conic-gradient(from 0deg, var(--utama-a), var(--langit), var(--hangat-a), var(--hangat-b), var(--utama-a)); animation: putar 14s linear infinite; }
+.kartu-masuk > .isi { position: relative; border-radius: 24.5px; padding: 30px 30px 26px; display: flex; flex-direction: column; gap: 18px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--kartu-a) 94%, transparent), color-mix(in srgb, var(--kartu-b) 96%, transparent)); backdrop-filter: blur(18px); }
+.masuk-kepala { display: flex; align-items: center; justify-content: space-between; }
+.emblem-bungkus { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(140deg, var(--pil-biru-a), var(--pil-langit-a) 60%, var(--pil-kuning-a)); }
+.masuk-anak { animation: naik 520ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+.tombol-masuk { position: relative; overflow: hidden; }
+.tombol-masuk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); transform: translateX(-120%); transition: transform 700ms ease; }
+.tombol-masuk:hover::after { transform: translateX(120%); }
 @keyframes putar { to { transform: rotate(360deg); } }
 @keyframes napas { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-@media (max-width: 640px) { .orbit-logo span { width: 36px; height: 47px; } .orbit-logo .o1 { top: -24px; left: calc(50% - 18px); } }
-@media (prefers-reduced-motion: reduce) { .latar-logo *, .orbit-logo, .orbit-logo span { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .aurora span, .kilau-garis, .kartu-masuk::before, .masuk-anak, .kartu-masuk { animation: none !important; } .kilau-garis { display: none; } }
 
 /* ---- v2.1 beranda: blok tanggal besar di tengah hiasan lingkaran ---- */
 .pahlawan { padding-right: 260px; }
@@ -389,3 +401,34 @@ input[type="checkbox"]:checked { animation: centang 180ms ease; }
 .ikon-favikon.ada-favikon svg { opacity: 0; }
 .ikon-favikon.ada-favikon .favikon { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .titik-sibuk { animation: none; border-right-color: currentColor; opacity: .5; } }
+
+/* ---- v2.3 Direktori: homebase tepat di bawah NIP ---- */
+.pejabat .homebase { color: var(--teks-2); }
+
+/* ---- v2.3 (#7) aksi per baris antrean + pengingat berkas final ---- */
+.aksi-baris { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tombol-mini { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 11px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--isian-garis); color: var(--teks); background: linear-gradient(180deg, var(--isian-a), var(--isian-b)); text-decoration: none !important; transition: transform var(--cepat), box-shadow var(--cepat); }
+.tombol-mini:hover { box-shadow: var(--bayang); } .tombol-mini:active { transform: scale(.96); }
+.tombol-mini.ok { border-color: transparent; color: var(--pil-hijau-t); background: linear-gradient(135deg, var(--pil-hijau-a), var(--pil-hijau-b)); }
+.tombol-mini.batal { color: var(--pil-merah-t); border-color: color-mix(in srgb, var(--pil-merah-t) 25%, var(--garis)); }
+.ikon-hangat { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--utama-teks); background: linear-gradient(135deg, var(--hangat-a), var(--hangat-b)); }
+.daftar-final { display: flex; flex-direction: column; gap: 6px; }
+.daftar-final a { color: inherit; font-weight: 500; }
+.zona-kecil { padding: 18px; border-radius: 18px; gap: 4px; outline: 1.5px dashed color-mix(in srgb, var(--utama-b) 40%, transparent); outline-offset: -6px; }
+.zona-kecil.terisi { background: linear-gradient(160deg, var(--pil-hijau-b), var(--pil-hijau-a)); outline-color: color-mix(in srgb, var(--pil-hijau-t) 40%, transparent); }
+
+/* ---- v2.3 (#6) tautan cepat di Beranda ---- */
+.tautan-beranda { display: flex; flex-direction: column; gap: 12px; }
+.ubin-tautan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ubin { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border-radius: 14px; border: 1px solid var(--garis-lembut); color: var(--teks); text-decoration: none !important;
+  background: linear-gradient(160deg, var(--kartu-a), var(--kartu-b)); transition: transform var(--cepat), box-shadow var(--cepat), border-color var(--cepat); }
+.ubin:hover { transform: translateY(-2px); box-shadow: var(--bayang); border-color: color-mix(in srgb, var(--utama-b) 35%, var(--garis)); }
+.ubin-ikon { width: 34px !important; height: 34px !important; border-radius: 10px !important; flex: none; }
+.ubin-ikon .favikon { inset: 6px !important; width: 20px !important; height: 20px !important; }
+.ubin-judul { font-size: 13px; font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* v2.3 rapikan: tombol aksi satu baris, ubin tautan menyesuaikan lebar kolom */
+.aksi-baris { flex-wrap: nowrap; }
+.tabel-antre td:last-child { white-space: nowrap; }
+.tombol-mini { min-height: 28px; padding: 0 9px; }
+.ubin-tautan { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }

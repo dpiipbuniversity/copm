@@ -1,6 +1,6 @@
 // Nomor surat (R3): kalender bulanan, input rentang + pratinjau instan, daftar nomor per tanggal, catat manual (admin).
 import { api, GalatApi } from '../api.js';
-import { esc, $, $$, toast, modal, tampilkanGalat, bersihkanGalat, fTanggal, hariIni, BULAN_P, salin, goyang } from '../ui.js';
+import { esc, ikon, $, $$, toast, modal, tampilkanGalat, bersihkanGalat, fTanggal, hariIni, BULAN_P, salin, goyang } from '../ui.js';
 
 let bulan = hariIni().slice(0, 7), dipilih = hariIni();
 
@@ -20,10 +20,21 @@ function urai(teks) {
   return { arr, galat };
 }
 
+/** v2.3 (#2): staf → "Ingatkan admin" (WA ke admin COPM); admin → "Minta jatah via WA" ke petugas nomor IPB seperti sebelumnya. */
+function tombolWa(app, p) {
+  if (!p) return '';
+  const hari = fTanggal(hariIni(), true).split(',')[0], tanggal = fTanggal(hariIni(), true).split(', ')[1] || '';
+  const isi = t => encodeURIComponent(String(t || '').replace('{hari}', hari).replace('{tanggal}', tanggal).replace('{nama}', app.nama || ''));
+  if (app.admin) return p.wa_nomor_surat ? `<a class="tombol" target="_blank" rel="noopener" href="https://wa.me/${esc(p.wa_nomor_surat)}?text=${isi(p.wa_nomor_surat_teks)}">${ikon('wa')} Minta jatah via WA</a>` : '';
+  const no = p.wa_admin_nomor || '6289603787344';
+  const teks = p.wa_admin_nomor_teks || 'Halo Admin COPM, mohon dibantu jatah nomor surat untuk {hari}, {tanggal}. Terima kasih. ({nama})';
+  return `<a class="tombol" target="_blank" rel="noopener" href="https://wa.me/${esc(no)}?text=${isi(teks)}" title="Kirim pengingat ke admin lewat WhatsApp">${ikon('wa')} Ingatkan admin soal nomor surat</a>`;
+}
+
 export async function render(w, app) {
   const wa = app.ref && app.ref.pengaturan;
   w.innerHTML = `<div class="atas"><h1 style="margin-right:auto">Nomor <em>surat</em></h1>
-      ${wa && wa.wa_nomor_surat ? `<a class="tombol" target="_blank" rel="noopener" href="https://wa.me/${esc(wa.wa_nomor_surat)}?text=${encodeURIComponent((wa.wa_nomor_surat_teks || '').replace('{hari}', fTanggal(hariIni(), true).split(',')[0]).replace('{tanggal}', fTanggal(hariIni(), true).split(', ')[1] || ''))}">Minta jatah via WA</a>` : ''}</div>
+      ${tombolWa(app, wa)}</div>
     <div class="dua-kolom">
       <div class="lebar">
         <section class="kartu pad" style="display:flex;flex-direction:column;gap:12px">
@@ -104,7 +115,7 @@ function gambarDaftar(w, app, d) {
   $('#daftar', w).innerHTML = d.baris.map(b => `<tr style="cursor:default" data-n="${esc(b.nomor)}"><td style="font-variant-numeric:tabular-nums;font-weight:600">${esc(b.nomor)}</td>
     <td class="tiket" style="white-space:nowrap">${esc(b.format)} <button type="button" class="tombol ikon hantu" data-salin="${esc(b.format)}" aria-label="Salin ${esc(b.format)}" style="min-height:32px;width:32px">⧉</button></td>
     ${b.tiket ? `<td>${chip(panggil(app, b.pemohon))}</td><td><a href="#/tiket/${encodeURIComponent(b.tiket.split('#')[0])}">${esc(b.tiket)}</a> · ${esc(b.perihal)}</td>`
-      : app.admin ? `<td><button type="button" class="pilih-pemakai" data-pilih="${esc(b.nomor)}" aria-haspopup="true">${chip(b.pemakai) || '<span class="pil biru">tersedia</span>'} <span aria-hidden="true" class="meta">▾</span></button></td>
+      : app.nama ? `<td><button type="button" class="pilih-pemakai" data-pilih="${esc(b.nomor)}" aria-haspopup="true">${chip(b.pemakai) || '<span class="pil biru">tersedia</span>'} <span aria-hidden="true" class="meta">▾</span></button></td>
         <td><input class="isian isian-sel" data-ket="${esc(b.nomor)}" value="${esc(b.keterangan)}" placeholder="Tulis keterangan…" aria-label="Keterangan nomor ${esc(b.nomor)}"></td>`
       : `<td>${chip(b.pemakai) || '<span class="pil biru">tersedia</span>'}</td><td>${esc(b.keterangan)}</td>`}</tr>`).join('')
     || '<tr><td colspan="4" class="redup" style="padding:20px">Tidak ada jatah nomor di tanggal ini.</td></tr>';

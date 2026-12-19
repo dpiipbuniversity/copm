@@ -1,30 +1,27 @@
 import { api, demo, GalatApi } from '../api.js';
 import { esc, $, tampilkanGalat, bersihkanGalat, toast, tombolSibuk } from '../ui.js';
 import { setelahMasuk } from '../app.js';
-import { logoSvg } from '../logo.js';
 import { VERSI_WEB } from '../config.js';
 
 export async function render(w, app) {
   const pengguna = ((app.ref && app.ref.pengguna) || []).filter(u => u.aktif);
   const terakhir = localStorage.getItem('copm_nama_terakhir') || '';
+  let i = 0; const urut = () => `--i:${i++}`;
   w.innerHTML = `<div class="masuk-latar">
-    <div class="latar-logo" aria-hidden="true">
-      ${logoSvg('logo-besar')}
-      <div class="orbit-logo"><span class="o1">${logoSvg()}</span><span class="o2">${logoSvg()}</span><span class="o3">${logoSvg()}</span></div>
-    </div>
-    <form class="kartu-gradien muncul" style="width:min(100%,460px);position:relative" novalidate>
-      <div class="isi" style="padding:32px 30px;gap:18px;position:relative;overflow:hidden">
-        <div style="display:flex;justify-content:flex-end" class="meta"><span>(v${VERSI_WEB.split('.').slice(0, 2).join('.')}${demo() ? ' · demo' : ''})</span></div>
-        <img src="img/emblem.webp" alt="Emblem IPB" width="56" height="56">
-        <h1 style="font-size:34px">Surat &amp; desain,<br>satu <em>pintu</em> untuk <em>DPI</em>.</h1>
-        <p class="redup" style="margin:0">${esc((app.ref && app.ref.pengaturan.salam) || 'Selamat datang di')} COPM. Ajukan, pantau, dan terima hasilnya di satu tempat.</p>
-        <div class="isian-grup" data-kolom="nama"><label for="nama">Nama</label>
+    <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+    <div class="kilau-garis" aria-hidden="true"></div>
+    <form class="kartu-masuk" novalidate>
+      <div class="isi">
+        <div class="masuk-kepala masuk-anak" style="${urut()}"><span class="emblem-bungkus"><img src="img/emblem.webp" alt="Emblem IPB" width="52" height="52"></span><span class="meta">v${VERSI_WEB.split('.').slice(0, 2).join('.')}${demo() ? ' · demo' : ''}</span></div>
+        <h1 class="masuk-anak" style="${urut()};font-size:34px">Surat &amp; desain,<br>satu <em>pintu</em> untuk <em>DPI</em>.</h1>
+        <p class="redup masuk-anak" style="${urut()};margin:0">${esc((app.ref && app.ref.pengaturan.salam) || 'Selamat datang di')} COPM. Ajukan, pantau, dan terima hasilnya di satu tempat.</p>
+        <div class="isian-grup masuk-anak" style="${urut()}" data-kolom="nama"><label for="nama">Nama</label>
           <select id="nama" class="isian" required><option value="">Pilih nama…</option>${pengguna.map(u => `<option ${u.nama === terakhir ? 'selected' : ''} value="${esc(u.nama)}" data-pk="${u.pakai_passkey ? 1 : 0}">${esc(u.nama)}</option>`).join('')}</select>
           <span class="pesan-galat"></span></div>
         <div class="isian-grup" data-kolom="passkey" hidden><label for="pk">Pass Key</label>
           <input id="pk" class="isian" type="password" autocomplete="current-password"><span class="pesan-galat"></span></div>
-        <button class="tombol utama besar" type="submit">Masuk</button>
-        <p class="meta" style="margin:0;text-align:center">Staf tanpa Pass Key cukup pilih nama. Pass Key bisa diatur di menu Lainnya → Akun.</p>
+        <button class="tombol utama besar masuk-anak tombol-masuk" style="${urut()}" type="submit">Masuk</button>
+        <p class="meta masuk-anak" style="${urut()};margin:0;text-align:center">Staf tanpa Pass Key cukup pilih nama. Pass Key bisa diatur di menu Lainnya → Akun.</p>
         ${!pengguna.length ? '<p class="pil kuning" style="white-space:normal">Daftar nama belum termuat. Periksa internet lalu muat ulang.</p>' : ''}
       </div></form></div>`;
   const f = w.querySelector('form'), sel = $('#nama', f), gPk = f.querySelector('[data-kolom="passkey"]');

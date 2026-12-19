@@ -1,6 +1,6 @@
-import { api } from '../api.js';
+import { api, unggah, GalatApi } from '../api.js';
 import * as cache from '../cache.js';
-import { esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, $, $$, toast } from '../ui.js';
+import { esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, favikon, pasangFavikon, modal, tampilkanGalat, tombolSibuk, $, $$, toast } from '../ui.js';
 import { dataLonceng, pergi } from '../app.js';
 
 const st = { tab: '', kartu: '', q: '', halaman: 1, urut: 'batas' };
@@ -56,6 +56,11 @@ export async function render(w, app) {
           <div style="display:flex;align-items:center;gap:10px"><span class="ikon-penting" aria-hidden="true">!</span><h2 style="color:inherit;flex:1">Perlu entri E-Office</h2><b class="jumlah-penting" id="jumlah-eoffice"></b></div>
           <div id="daftar-eoffice" class="kecil" style="display:flex;flex-direction:column;gap:6px;margin:10px 0 14px"></div>
           <a class="tombol tombol-penting" href="${esc(eoffice)}" target="_blank" rel="noopener">Buka E-Office ↗</a></section>` : ''}
+        ${app.admin ? `<section class="kartu pad kartu-hangat" id="kartu-final" hidden role="status">
+          <div style="display:flex;align-items:center;gap:10px"><span class="ikon-hangat" aria-hidden="true">${ikon('unggah', 16)}</span><h2 style="color:inherit;flex:1">Selesai, berkas final belum diunggah</h2><b class="jumlah-penting" id="jumlah-final"></b></div>
+          <p class="kecil" style="margin:8px 0 10px">Ditandai selesai dengan "Upload nanti". Unggah berkas finalnya dari halaman tiket.</p>
+          <div id="daftar-final" class="kecil daftar-final"></div></section>` : ''}
+        ${tautanCepat(app)}
       </aside>
     </div>`;
   document.getElementById('urut').value = st.urut;
@@ -67,6 +72,7 @@ export async function render(w, app) {
   $('#urut', w).addEventListener('change', e => { st.urut = e.target.value; muat(); });
   $('#cari', w).addEventListener('input', tundaRingan(e => { st.q = e.target.value.trim(); st.halaman = 1; muat(); }, 300));
   pasangBersih(w);
+  pasangFavikon(w);
   $('#btn-lonceng', w).addEventListener('click', () => panelLonceng(w));
   const segarLonceng = () => { const t = $('.lonceng-titik', w); if (t) t.hidden = !dataLonceng().jumlah; };
   document.addEventListener('copm:lonceng', segarLonceng); segarLonceng();
@@ -100,9 +106,14 @@ function gambar(w, app, d) {
   const status = b => b.status === 'Selesai' || b.status === 'Dibatalkan' ? pilStatus(b.status) : (b.prioritas === 'Mendesak' ? pilPrioritas('Mendesak') + ' ' : '') + pilStatus(b.status, b.substatus);
   $('#baris', w).innerHTML = d.baris.length ? d.baris.map(b => `<tr data-tiket="${esc(b.tiket)}" class="${b.baru ? 'baris-baru' : ''}">
     <td class="sel-label">${labelSurat(b, '#/tiket/' + encodeURIComponent(b.tiket))}<div class="meta kol-pemohon-kecil">${esc(b.pemohon)}</div></td>
-    <td style="white-space:nowrap" class="kol-pemohon">${esc(b.pemohon)}</td><td style="white-space:nowrap">${tenggat(b)}</td><td>${status(b)}</td></tr>`).join('')
+    <td style="white-space:nowrap" class="kol-pemohon">${esc(b.pemohon)}</td><td style="white-space:nowrap">${tenggat(b)}</td><td>${status(b)}${aksiBaris(app, b)}</td></tr>`).join('')
     : `<tr><td colspan="4" class="redup" style="padding:28px 20px">Belum ada pengajuan di sini. <a class="lanjut" href="#/ajukan/surat">Ajukan surat</a></td></tr>`;
   $('#baris-hp', w).innerHTML = d.baris.map(b => `<a href="#/tiket/${encodeURIComponent(b.tiket)}" class="${b.baru ? 'baris-baru' : ''}"><span style="display:flex;justify-content:flex-end;gap:8px" class="meta">${status(b)}</span><span class="sel-label">${labelSurat(b)}</span><span class="meta">${esc(b.pemohon)} · tenggat ${tenggat(b)}</span></a>`).join('');
+  $$('#baris [data-aksi-baris]', w).forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = d.baris.find(x => x.tiket === btn.dataset.tiket);
+    if (btn.dataset.aksiBaris === 'selesai') dialogSelesai(w, app, b); else dialogBatal(w, app, b);
+  }));
   $$('#baris tr[data-tiket]', w).forEach(tr => {
     tr.addEventListener('click', e => { if (!e.target.closest('a')) pergi('tiket/' + encodeURIComponent(tr.dataset.tiket)); });
     tr.addEventListener('mouseenter', () => pramuat(tr.dataset.tiket), { once: true });
@@ -113,6 +124,12 @@ function gambar(w, app, d) {
   const n = d.nomorHariIni || { total: 0, sisa: 0 };
   $('#nomor-sisa', w).textContent = n.sisa; $('#nomor-jatah', w).textContent = `(${n.total} jatah)`;
   $('#nomor-bar', w).style.width = n.total ? Math.round(n.sisa / n.total * 100) + '%' : '0';
+  const kf = $('#kartu-final', w);
+  if (kf) {
+    const f = d.finalMenyusul || [];
+    kf.hidden = !f.length; $('#jumlah-final', w).textContent = f.length;
+    $('#daftar-final', w).innerHTML = f.slice(0, 6).map(x => `<a href="#/tiket/${encodeURIComponent(x.tiket)}">${x.nomor_surat ? esc(x.nomor_surat) + ' · ' : ''}${esc(x.perihal)}</a>`).join('') + (f.length > 6 ? `<span class="meta">+${f.length - 6} lainnya</span>` : '');
+  }
   const ke = $('#kartu-eoffice', w);
   if (ke) {
     const perlu = d.baris.filter(b => b.status === 'Selesai' && b.perlu_eoffice === 'ya' && b.dientri_eoffice !== 'ya');
@@ -120,6 +137,14 @@ function gambar(w, app, d) {
     $('#jumlah-eoffice', w).textContent = perlu.length;
     $('#daftar-eoffice', w).innerHTML = perlu.slice(0, 5).map(b => `<a href="#/tiket/${encodeURIComponent(b.tiket)}" style="color:inherit" title="${esc(b.tiket)}">${b.nomor_surat ? esc(b.nomor_surat) + ' · ' : ''}${esc(b.perihal)}${b.tujuan ? '' : ' <b>(tujuan kosong)</b>'}</a>`).join('');
   }
+}
+
+// v2.3 (#6): tautan cepat tampil di Beranda sebagai ubin ber-favicon.
+function tautanCepat(app) {
+  const t = (app.ref && app.ref.tautan) || [];
+  if (!t.length) return '';
+  return `<section class="kartu pad tautan-beranda"><h2>Tautan cepat</h2><div class="ubin-tautan">${t.map(x => `<a class="ubin" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.url)}">
+    <span class="ikon-berkas ikon-favikon ubin-ikon">${ikon('tautan', 16)}${favikon(x.url)}</span><span class="ubin-judul">${esc(x.judul)}</span></a>`).join('')}</div></section>`;
 }
 
 // Hiasan lingkaran warna-warni (sama dengan v2.0), titik dipindah ke cincin luar supaya tidak menutupi tanggal.
@@ -144,6 +169,57 @@ function jalankanJam(w) {
   };
   tulis();
   timerJam = setInterval(tulis, 10000);
+}
+
+// ---- v2.3 (#7): Lihat · Selesai · Batal langsung dari antrean
+function aksiBaris(app, b) {
+  const aktif = b.status !== 'Selesai' && b.status !== 'Dibatalkan';
+  const t = esc(b.tiket);
+  return `<div class="aksi-baris"><a class="tombol-mini" href="#/tiket/${encodeURIComponent(b.tiket)}">Lihat</a>${app.admin && aktif ? `<button type="button" class="tombol-mini ok" data-aksi-baris="selesai" data-tiket="${t}">${ikon('cek', 14)} Selesai</button>` : ''}${aktif && b.bisa_hapus ? `<button type="button" class="tombol-mini batal" data-aksi-baris="batal" data-tiket="${t}">Batal</button>` : ''}</div>`;
+}
+async function dialogSelesai(w, app, b) {
+  const surat = b.jenis !== 'Desain';
+  const batas = Number((app.ref && app.ref.pengaturan.batas_unggah_mb) || 20) * 1048576;
+  const v = await modal({ judul: surat ? 'Surat selesai' : 'Desain selesai', isi: `<div style="display:flex;flex-direction:column;gap:12px">
+    <p style="margin:0" class="label-antre">${labelSurat({ ...b, status: 'Selesai' })}</p>
+    ${surat && !b.nomor_surat ? '<p class="pil kuning" style="white-space:normal;margin:0">Belum ada nomor surat. Pasang nomor dari halaman tiket bila diperlukan.</p>' : ''}
+    <div class="isian-grup" data-kolom="berkas"><label for="m-final">Berkas final (opsional sekarang)</label>
+      <label class="zona zona-kecil" for="m-final"><span>${ikon('unggah')}</span><span id="m-nama">Pilih atau seret berkas final ke sini</span><span class="meta">PDF/gambar, maks. ${batas / 1048576} MB</span></label>
+      <input id="m-final" type="file" class="sr" accept=".pdf,image/*,.doc,.docx,.zip"><span class="pesan-galat"></span></div>
+    <p class="meta" style="margin:0">Pilih <b>Upload nanti</b> bila surat sudah dikirim lewat WA dulu. Tiket tetap Selesai dan muncul di pengingat Beranda sampai berkas finalnya diunggah.</p></div>`,
+    saatBuka: dl => {
+      const inp = $('#m-final', dl), zona = dl.querySelector('.zona-kecil');
+      const tampil = () => { $('#m-nama', dl).textContent = inp.files[0] ? inp.files[0].name : 'Pilih atau seret berkas final ke sini'; zona.classList.toggle('terisi', !!inp.files[0]); };
+      inp.addEventListener('change', tampil);
+      zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('seret'); });
+      zona.addEventListener('dragleave', () => zona.classList.remove('seret'));
+      zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('seret'); if (e.dataTransfer.files[0]) { inp.files = e.dataTransfer.files; tampil(); } });
+    },
+    tombol: [{ label: 'Batal', nilai: null, gaya: 'hantu' },
+      { label: 'Upload nanti', periksa: async dl => {
+        const s = tombolSibuk(dl.querySelectorAll('.aksi .tombol')[1], 'Menyimpan…');
+        try { await api('selesaikanPengajuan', { tiket: b.tiket }); return 'nanti'; } catch (e) { s.gagal(); toast(e.message, { galat: true }); return false; } } },
+      { label: 'Unggah & selesai', gaya: 'utama', periksa: async dl => {
+        const f = $('#m-final', dl).files[0];
+        if (!f) { tampilkanGalat(dl, { berkas: 'Pilih berkas final, atau pilih Upload nanti.' }); return false; }
+        if (f.size > batas) { tampilkanGalat(dl, { berkas: `Berkas melebihi ${batas / 1048576} MB.` }); return false; }
+        const s = tombolSibuk(dl.querySelectorAll('.aksi .tombol')[2], 'Mengunggah…');
+        try { await unggah(b.tiket, f, 'Final'); return 'unggah'; } // berkas Final dari admin otomatis menyelesaikan tiket (aturan R9)
+        catch (e) { s.gagal(); tampilkanGalat(dl, { berkas: e.message }); return false; } } }] });
+  if (!v) return;
+  toast(v === 'nanti' ? 'Ditandai selesai. Berkas final menyusul.' : 'Berkas final terunggah. Tiket selesai.');
+  muatDaftar(w, app);
+}
+async function dialogBatal(w, app, b) {
+  const v = await modal({ judul: 'Batalkan pengajuan?', isi: `<div style="display:flex;flex-direction:column;gap:10px"><p style="margin:0" class="label-antre">${labelSurat(b)}</p>
+    <div class="isian-grup" data-kolom="alasan"><label for="m-alasan">Alasan pembatalan</label><textarea id="m-alasan" class="isian" rows="3" placeholder="Mis. dobel dengan tiket lain"></textarea><span class="pesan-galat"></span></div>
+    <p class="meta" style="margin:0">Pengajuan pindah ke Arsip → Arsip pembatalan dan bisa dipulihkan admin.</p></div>`,
+    tombol: [{ label: 'Kembali', nilai: null, gaya: 'hantu' }, { label: 'Ya, batalkan', gaya: 'bahaya', periksa: async dl => {
+      try { await api('hapusPengajuan', { tiket: b.tiket, alasan: $('#m-alasan', dl).value }); return true; }
+      catch (e) { if (e instanceof GalatApi) tampilkanGalat(dl, e.kolom, e.message); else toast(e.message, { galat: true }); return false; } } }] });
+  if (!v) return;
+  toast('Dibatalkan. Tersimpan di Arsip pembatalan.');
+  muatDaftar(w, app);
 }
 
 const sudahPramuat = new Set();

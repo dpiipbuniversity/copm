@@ -190,3 +190,17 @@ export function pasangBersih(wadah) {
 }
 export const tundaRingan = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export function kerangkaBaris(n = 5, kolom = 5) { return Array.from({ length: n }, () => `<tr><td colspan="${kolom}"><span class="kerangka" style="width:${50 + Math.random() * 40}%;height:14px"></span></td></tr>`).join(''); }
+
+/** #11 Ikon tautan cepat: favicon situs tujuan lewat layanan favicon Google; gagal / ikon bawaan (≤16 px) → ikon tautan. */
+export function favikon(url) {
+  let host = '';
+  try { const u = new URL(url); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch (e) {}
+  return host ? `<img class="favikon" alt="" width="22" height="22" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&amp;sz=64">` : '';
+}
+export function pasangFavikon(w) {
+  w.querySelectorAll('img.favikon').forEach(img => {
+    const wadah = img.parentElement;
+    const cek = () => { if (img.naturalWidth > 16) wadah.classList.add('ada-favikon'); else img.remove(); };
+    if (img.complete) { if (img.naturalWidth) cek(); else img.remove(); } else { img.addEventListener('load', cek, { once: true }); img.addEventListener('error', () => img.remove(), { once: true }); }
+  });
+}

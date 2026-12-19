@@ -31,7 +31,7 @@ function gambar(w, app, d) {
     <div class="atas"><a href="#/beranda" class="kecil">← Beranda</a><span class="meta" style="margin-left:auto">(${esc(p.tiket)})</span>${surat && p.nomor_surat ? `<button type="button" class="tombol hantu kecil-tombol" id="btn-salin-label" data-label="${esc(teksLabel(p))}" title="Salin label ${esc(teksLabel(p))}">${ikon('salin', 16)} Salin label</button>` : ''}
       ${izin.kelola ? `<button type="button" class="tombol ikon" id="btn-menu" aria-label="Menu kelola">${ikon('lain')}</button>` : ''}</div>
     <div style="display:flex;flex-direction:column;gap:10px">
-      <div class="chip-baris" style="align-items:center">${pilStatus(p.status, p.substatus)} ${p.status !== 'Selesai' && p.status !== 'Dibatalkan' ? pilPrioritas(p.prioritas) : ''}
+      <div class="chip-baris" style="align-items:center">${pilStatus(p.status, p.substatus)} ${p.status !== 'Selesai' && p.status !== 'Dibatalkan' ? pilPrioritas(p.prioritas) : ''}${p.final_menyusul === 'ya' ? ' <span class="pil kuning">Berkas final menyusul</span>' : ''}
         <span class="meta">Pemohon: ${esc(p.pemohon)}${p.sumber && p.sumber !== 'COPM' ? ` (dicatat admin, sumber ${esc(p.sumber)})` : ''} · masuk ${fTanggalWaktu(p.dibuat_pada)}${p.antrean ? ` · antrean ke-${p.antrean}` : ''}</span></div>
       <h1>${esc(p.perihal)}</h1>
     </div>
