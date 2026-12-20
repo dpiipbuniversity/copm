@@ -4,8 +4,9 @@ import * as cache from '../cache.js';
 import { esc, ikon, $, $$, toast, modal, salin, tundaRingan, tampilkanGalat, pasangBersih } from '../ui.js';
 
 let q = '';
-export async function render(w, app) {
-  w.innerHTML = `<div class="atas"><h1 style="margin-right:auto">Direktori <em>pejabat</em></h1>${app.admin ? `<button class="tombol" id="btn-unit">${ikon('tambah')} Unit / jabatan baru</button>` : ''}</div>
+export async function render(w, app, param = []) {
+  if (param[0]) q = String(param[0]).toLowerCase();
+  w.innerHTML = `<div class="atas"><h1 style="margin-right:auto">Direktori <em>pejabat</em></h1>${app.admin ? `<button class="tombol hantu" id="btn-csv">${ikon('unduh')} Unduh CSV</button><button class="tombol hantu" id="btn-massal">${ikon('unggah')} Unggah massal</button><button class="tombol" id="btn-unit">${ikon('tambah')} Unit / jabatan baru</button>` : ''}</div>
     <div class="isian-bungkus"><label class="sr" for="q">Cari</label><input id="q" class="isian" placeholder="Cari nama, jabatan, unit, homebase…" value="${esc(q)}"></div>
     <section class="kartu pohon" id="pohon" style="overflow:hidden"><p style="padding:20px"><span class="kerangka" style="width:50%;height:14px"></span></p></section>`;
   pasangBersih(w);
@@ -16,6 +17,66 @@ export async function render(w, app) {
   } catch (e) { if (!data) $('#pohon', w).innerHTML = `<p class="redup" style="padding:20px">${esc(e.message)}</p>`; }
   $('#q', w).addEventListener('input', tundaRingan(e => { q = e.target.value.trim().toLowerCase(); gambar(w, app, data); }, 200));
   const bu = $('#btn-unit', w); if (bu) bu.onclick = () => ubah(w, app, {}, data);
+  const bc = $('#btn-csv', w); if (bc) bc.onclick = () => unduhCsv(data);
+  const bm = $('#btn-massal', w); if (bm) bm.onclick = () => unggahMassal(w, app);
+}
+
+// ---- v2.6 Direktori: unduh CSV → ubah di Excel/Sheets → unggah massal (pratinjau beda → terapkan)
+const KOLOM_CSV = ['id', 'unit', 'induk', 'jenis', 'jabatan', 'nama', 'nip', 'no_wa', 'email', 'homebase', 'fakultas', 'urutan'];
+const ALIAS = { 'unit kerja': 'unit', 'nama lengkap': 'nama', 'nama bergelar': 'nama', 'wa': 'no_wa', 'whatsapp': 'no_wa', 'no wa': 'no_wa', 'nomor wa': 'no_wa', 'posisi di fakultas': 'fakultas', 'posisi': 'fakultas', 'home base': 'homebase', 'e-mail': 'email' };
+function unduhCsv(d) {
+  if (!d) return toast('Direktori belum termuat.', { galat: true });
+  const kutip = v => /[",\n;]/.test(v = String(v ?? '')) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const ob = keObjek(d);
+  const isi = [KOLOM_CSV.join(','), ...ob.map(r => KOLOM_CSV.map(k => kutip(k === 'no_wa' && r[k] ? '0' + String(r[k]).slice(2) : r[k])).join(','))].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + isi], { type: 'text/csv;charset=utf-8' }));
+  a.download = `direktori-pejabat-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`${ob.length} baris diunduh. Ubah di Excel/Sheets, lalu Unggah massal.`);
+}
+async function bacaBerkas(f) {
+  const nama = f.name.toLowerCase();
+  if (nama.endsWith('.json')) { const j = JSON.parse(await f.text()); return Array.isArray(j) ? j : (j.baris || []); }
+  if (!window.XLSX) await new Promise((ok, gagal) => { const sc = document.createElement('script'); sc.src = 'vendor/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => gagal(new Error('Pustaka Excel gagal dimuat.')); document.head.appendChild(sc); });
+  const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array', raw: false });
+  return window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+}
+function bakukan(baris) {
+  return baris.map(r => { const o = {}; Object.entries(r).forEach(([k, v]) => { const kk = String(k).trim().toLowerCase().replace(/_/g, ' '); const kunci = ALIAS[kk] || kk.replace(/ /g, '_'); if (KOLOM_CSV.includes(kunci)) o[kunci] = String(v ?? '').trim(); }); return o; });
+}
+async function unggahMassal(w, app) {
+  let baris = [], namaBerkas = '';
+  const v = await modal({ judul: 'Unggah massal direktori', isi: `<div style="display:flex;flex-direction:column;gap:12px">
+    <p class="meta" style="margin:0">Terima CSV, Excel (.xlsx), atau JSON. Kolom dikenali: ${KOLOM_CSV.join(', ')}. Cara termudah: <b>Unduh CSV</b> dulu, ubah, lalu unggah di sini. Tidak ada yang berubah sebelum kamu menekan <b>Terapkan</b>.</p>
+    <label class="zona zona-kecil" for="m-berkas"><span>${ikon('unggah')}</span><span id="m-nama">Pilih atau seret berkas ke sini</span></label><input id="m-berkas" type="file" class="sr" accept=".csv,.xlsx,.xls,.json">
+    <div id="m-pratinjau" class="pratinjau-beda"></div>
+    <label class="kecil" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="m-hilang"> Nonaktifkan jabatan di unit yang sama yang tidak ada di berkas</label></div>`,
+    saatBuka: dl => {
+      const inp = $('#m-berkas', dl), zona = dl.querySelector('.zona-kecil');
+      const proses = async f => {
+        if (!f) return; namaBerkas = f.name; $('#m-nama', dl).textContent = f.name; zona.classList.add('terisi');
+        $('#m-pratinjau', dl).innerHTML = '<p class="meta">Membaca & membandingkan…</p>';
+        try {
+          baris = bakukan(await bacaBerkas(f));
+          const r = await api('imporPejabat', { baris });
+          const n = r.ringkas;
+          $('#m-pratinjau', dl).innerHTML = `<div class="chip-baris"><span class="pil hijau">${n.baru} baru</span><span class="pil biru">${n.berubah} berubah</span><span class="pil abu">${n.sama} sama</span><span class="pil kuning">${n.hilang} tidak ada di berkas</span>${n.salah ? `<span class="pil merah">${n.salah} baris salah</span>` : ''}</div>
+            ${r.berubah.length ? `<details open><summary class="kecil">Yang berubah</summary><ul class="daftar-beda">${r.berubah.slice(0, 40).map(b => `<li><b>${esc(b.jabatan || b.nama)}</b> <span class="meta">${esc(b.unit)}</span>${Object.entries(b.beda).map(([k, x]) => `<div class="meta">${esc(k)}: <s>${esc(x.dari || '—')}</s> → <b>${esc(x.ke)}</b></div>`).join('')}</li>`).join('')}</ul></details>` : ''}
+            ${r.baru.length ? `<details><summary class="kecil">Yang baru</summary><ul class="daftar-beda">${r.baru.slice(0, 40).map(b => `<li><b>${esc(b.jabatan || '')}</b> ${esc(b.nama || '')} <span class="meta">${esc(b.unit)}</span></li>`).join('')}</ul></details>` : ''}
+            ${r.salah.length ? `<details open><summary class="kecil">Baris salah (dilewati)</summary><ul class="daftar-beda">${r.salah.slice(0, 20).map(x => `<li>Baris ${x.baris}: ${esc(x.alasan)}</li>`).join('')}</ul></details>` : ''}`;
+        } catch (e) { baris = []; $('#m-pratinjau', dl).innerHTML = `<p class="pil merah" style="white-space:normal">${esc(e.message)}</p>`; }
+      };
+      inp.addEventListener('change', () => proses(inp.files[0]));
+      zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('seret'); });
+      zona.addEventListener('dragleave', () => zona.classList.remove('seret'));
+      zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('seret'); proses(e.dataTransfer.files[0]); });
+    },
+    tombol: [{ label: 'Batal', nilai: null, gaya: 'hantu' }, { label: 'Terapkan', gaya: 'utama', periksa: async dl => {
+      if (!baris.length) { toast('Pilih berkas dulu.', { galat: true }); return false; }
+      try { return await api('imporPejabat', { baris, terapkan: true, nonaktifkan_hilang: $('#m-hilang', dl).checked, nama_berkas: namaBerkas }); }
+      catch (e) { toast(e.message, { galat: true }); return false; } } }] });
+  if (!v) return;
+  toast(`Direktori diperbarui: ${v.ringkas.baru} baru, ${v.ringkas.berubah} berubah.`);
+  app.segarkanRef().catch(() => {}).finally(() => render(w, app));
 }
 
 function keObjek(d) { return d.baris.map(r => Object.fromEntries(d.kolom.map((k, i) => [k, r[i]]))); }

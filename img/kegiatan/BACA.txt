@@ -1,0 +1,3 @@
+Taruh foto kegiatan di sini (.webp/.jpg, sebaiknya ±1200 px, < 200 KB).
+Lalu tulis nama berkasnya di Lainnya → Pengaturan → Foto halaman masuk, pisahkan dengan koma.
+Pastikan orang di foto tidak keberatan tampil di halaman publik.

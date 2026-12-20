@@ -7,7 +7,14 @@ export async function render(w, app) {
   const pengguna = ((app.ref && app.ref.pengguna) || []).filter(u => u.aktif);
   const terakhir = localStorage.getItem('copm_nama_terakhir') || '';
   let i = 0; const urut = () => `--i:${i++}`;
-  w.innerHTML = `<div class="masuk-latar">
+  // v2.6: foto kegiatan (Pengaturan → foto_masuk, berkas di web/img/kegiatan/). Kosong = latar aurora.
+  const pf = (app.ref && app.ref.pengaturan) || {};
+  const foto = String(pf.foto_masuk || '').split(',').map(x => x.trim()).filter(x => /^[\w.-]+\.(webp|jpe?g|png)$/i.test(x)).slice(0, 12);
+  const detik = Math.min(30, Math.max(6, Number(pf.foto_masuk_detik) || 10));
+  const kolomFoto = sisi => { const f = foto.filter((_, i) => (i % 2 === 0) === (sisi === 'kiri')); if (!f.length) return '';
+    return `<div class="foto-masuk ${sisi} n${Math.min(6, f.length)}" aria-hidden="true" style="--d:${detik}s;--n:${f.length}">${f.map((x, i) => `<img src="img/kegiatan/${esc(x)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" style="animation-delay:${-(i * detik) + (sisi === 'kanan' ? detik / 2 : 0)}s">`).join('')}</div>`; };
+  w.innerHTML = `<div class="masuk-latar${foto.length ? ' mode-foto' : ''}">
+    ${foto.length ? kolomFoto('kiri') + kolomFoto('kanan') : ''}
     <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
     <div class="kilau-garis" aria-hidden="true"></div>
     <form class="kartu-masuk" novalidate>

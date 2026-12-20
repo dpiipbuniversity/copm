@@ -1,6 +1,6 @@
 // Lainnya: Akun (WA, email, Pass Key), Format surat, Tautan cepat, dan untuk admin: Catat atas nama, Rekap bulanan, Status sistem.
 import { api, GalatApi, simpanSesi, demo } from '../api.js';
-import { esc, ikon, $, toast, tampilkanGalat, bersihkanGalat, tombolSibuk, hariIni, BULAN_P } from '../ui.js';
+import { esc, ikon, $, $$, toast, tampilkanGalat, bersihkanGalat, tombolSibuk, hariIni, BULAN_P, salin, konfirmasi } from '../ui.js';
 import { keluar } from '../app.js';
 
 export async function render(w, app) {
@@ -23,12 +23,50 @@ export async function render(w, app) {
         <div class="chip-baris"><a class="tombol" href="#/ajukan/surat/catat">${ikon('surat')} Catat surat atas nama</a><a class="tombol" href="#/ajukan/desain/catat">${ikon('pena')} Catat desain atas nama</a></div>
         <div class="chip-baris" style="align-items:center"><label class="sr" for="r-bulan">Bulan rekap</label><input id="r-bulan" type="month" class="isian" style="width:auto" value="${hariIni().slice(0, 7)}">
           <button class="tombol" id="btn-rekap">${ikon('unduh')} Unduh rekap .xlsx</button></div>
-        <div id="status-sistem" class="kecil redup"></div><button class="tombol hantu" id="btn-status" style="align-self:flex-start">Periksa status sistem</button></section>` : ''}
+        <div id="status-sistem" class="kecil redup"></div><button class="tombol hantu" id="btn-status" style="align-self:flex-start">Periksa status sistem</button></section>
+      <section class="kartu pad" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="flex:1">Log galat</h2>
+        <button class="tombol-mini" id="galat-muat">Muat</button><button class="tombol-mini" id="galat-salin">${ikon('salin', 14)} Salin semua</button><button class="tombol-mini batal" id="galat-bersih">Bersihkan</button></div>
+        <p class="meta" style="margin:0">Galat server dan browser tercatat otomatis (maks. 500 terbaru). Salin lalu kirim ke chat saat melapor masalah.</p>
+        <div id="galat-daftar" class="galat-daftar meta">Klik Muat untuk melihat.</div></section>
+      <section class="kartu pad" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">Pengaturan</h2><a class="tombol-mini" href="#/pengguna">Pengguna &amp; keamanan →</a></div>
+        <p class="meta" style="margin:0">Ubah teks, nomor, dan sakelar tanpa mengubah kode. Setiap perubahan tercatat di Log.</p>
+        <div id="daftar-pengaturan" class="daftar-pengaturan"><span class="kerangka" style="height:40px"></span></div></section>` : ''}
     </div><aside class="samping">
       ${p.folder_template_url ? `<a class="kartu pad" href="${esc(p.folder_template_url)}" target="_blank" rel="noopener" style="display:block;color:inherit"><h2>Format surat</h2><span class="redup kecil lanjut">Buka folder template di Drive</span></a>` : ''}
       <button class="tombol" id="btn-keluar" style="align-self:flex-start">${ikon('keluar')} Keluar</button>
     </aside></div>`;
   $('#btn-keluar', w).onclick = keluar;
+  if (app.admin) {
+    // ---- v2.6 editor pengaturan
+    (async () => {
+      const wadah = $('#daftar-pengaturan', w); if (!wadah) return;
+      try {
+        const d = await api('daftarPengaturan');
+        wadah.innerHTML = d.baris.map(p => `<form class="baris-pengaturan" data-kunci="${esc(p.kunci)}" novalidate><label for="ps-${esc(p.kunci)}">${esc(p.label)}</label>
+          <div class="isian-grup" data-kolom="nilai">${p.jenis === 'sakelar' ? `<label class="sakelar"><input type="checkbox" id="ps-${esc(p.kunci)}" ${/^(ya|true|1)$/i.test(p.nilai) ? 'checked' : ''}><span>${/^(ya|true|1)$/i.test(p.nilai) ? 'Menyala' : 'Mati'}</span></label>`
+            : p.jenis === 'panjang' ? `<textarea id="ps-${esc(p.kunci)}" class="isian" rows="3">${esc(p.nilai)}</textarea>`
+            : `<input id="ps-${esc(p.kunci)}" class="isian" value="${esc(p.jenis === 'wa' && p.nilai ? '0' + String(p.nilai).slice(2) : p.nilai)}" ${p.jenis === 'angka' ? 'inputmode="numeric"' : ''}>`}<span class="pesan-galat"></span></div>
+          <button class="tombol-mini" type="submit">Simpan</button></form>`).join('') + (d.lingkungan === 'uji' ? '<p class="meta">Kamu sedang di <b>lingkungan uji</b>: perubahan di sini tidak memengaruhi COPM yang dipakai staf.</p>' : '');
+        $$('.baris-pengaturan', wadah).forEach(f => f.addEventListener('submit', async e => {
+          e.preventDefault(); bersihkanGalat(f);
+          const el = f.querySelector('input, textarea'), kunci = f.dataset.kunci;
+          const sibuk = tombolSibuk(f.querySelector('[type=submit]'), 'Menyimpan…');
+          try { await api('simpanPengaturan', { kunci, nilai: el.type === 'checkbox' ? (el.checked ? 'ya' : 'tidak') : el.value }); sibuk.ok('Tersimpan'); app.segarkanRef().catch(() => {});
+            if (el.type === 'checkbox') f.querySelector('.sakelar span').textContent = el.checked ? 'Menyala' : 'Mati'; }
+          catch (x) { sibuk.gagal(); if (x instanceof GalatApi) tampilkanGalat(f, x.kolom || { nilai: x.message }, x.message); else toast(x.message, { galat: true }); }
+        }));
+      } catch (e) { wadah.textContent = e.message; }
+    })();
+    let galat = [];
+    const teksGalat = () => galat.map(g => `[${g.waktu}] ${g.sumber}${g.pengguna ? ' · ' + g.pengguna : ''}${g.versi ? ' · v' + g.versi : ''} · ${g.halaman}\n${g.pesan}${g.detail ? '\n' + g.detail : ''}`).join('\n\n');
+    const muat = async () => {
+      try { galat = (await api('daftarGalat')).baris;
+        $('#galat-daftar', w).innerHTML = galat.length ? galat.map(g => `<details><summary><b>${esc(g.waktu.slice(5, 16).replace('T', ' '))}</b> · ${esc(g.sumber)} · ${esc(g.pesan.slice(0, 120))}</summary><pre>${esc(g.halaman + (g.pengguna ? ' · ' + g.pengguna : '') + (g.versi ? ' · v' + g.versi : '') + '\n' + g.pesan + '\n' + g.detail)}</pre></details>`).join('') : 'Tidak ada galat. 👍';
+      } catch (e) { $('#galat-daftar', w).textContent = e.message; } };
+    $('#galat-muat', w).onclick = muat;
+    $('#galat-salin', w).onclick = e => { if (!galat.length) return toast('Muat dulu, atau belum ada galat.', { ok: false }); salin(teksGalat(), `${galat.length} galat tersalin`, e.currentTarget); };
+    $('#galat-bersih', w).onclick = async () => { if (!(await konfirmasi('Bersihkan log galat?', 'Semua catatan galat dihapus. Salin dulu bila perlu.', 'Bersihkan', true))) return; try { await api('bersihkanGalat'); galat = []; $('#galat-daftar', w).textContent = 'Log galat dibersihkan.'; toast('Log galat dibersihkan.'); } catch (x) { toast(x.message, { galat: true }); } };
+  }
   // akun
   try {
     const a = await api('akun');

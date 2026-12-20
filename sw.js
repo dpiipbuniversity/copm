@@ -1,9 +1,9 @@
 // Service worker COPM v2: hanya menyimpan "cangkang" (HTML/CSS/JS/gambar) agar buka cepat & tetap tampil saat sinyal lemah.
 // Data API TIDAK pernah disimpan di sini (data ada di IndexedDB milik aplikasi, terhapus saat Keluar).
 // Naikkan VERSI setiap kali file web diperbarui supaya pengguna langsung mendapat versi baru.
-const VERSI = 'copm-web-2.3.0-1';
+const VERSI = 'copm-web-3.0.0-1';
 const CANGKANG = ['./', 'index.html', 'css/copm.css', 'js/tema.js', 'js/app.js', 'js/api.js', 'js/cache.js', 'js/ui.js', 'js/config.js', 'js/demo.js',
-  'js/hal/masuk.js', 'js/hal/beranda.js', 'js/hal/ajukan.js', 'js/hal/tiket.js', 'js/hal/arsip.js', 'js/hal/nomor.js', 'js/hal/direktori.js', 'js/hal/lainnya.js', 'js/hal/pengguna.js', 'js/logo.js', 'js/pilih-tujuan.js',
+  'js/hal/masuk.js', 'js/hal/beranda.js', 'js/hal/ajukan.js', 'js/hal/tiket.js', 'js/hal/arsip.js', 'js/hal/nomor.js', 'js/hal/direktori.js', 'js/hal/lainnya.js', 'js/hal/pengguna.js', 'js/logo.js', 'js/pilih-tujuan.js', 'js/kalender.js', 'js/cari.js', 'js/hal/tim.js', 'js/hal/program.js', 'js/hal/kasus.js', 'js/hal/pusat.js',
   'img/emblem.webp', 'img/logo-ipb.svg', 'img/ikon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSI).then(c => c.addAll(CANGKANG)).then(() => self.skipWaiting())); });

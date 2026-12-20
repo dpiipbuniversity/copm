@@ -1,5 +1,6 @@
 // Cache di perangkat (IndexedDB): referensi, daftar, detail, direktori. Layar tampil dari cache dulu, server menyusul.
-const DB = 'copm-v2', STORE = 'kv';
+import { lingkunganUji } from './api.js';
+const DB = lingkunganUji ? 'copm-v2-uji' : 'copm-v2', STORE = 'kv';
 let dbP = null;
 function buka() {
   if (dbP) return dbP;

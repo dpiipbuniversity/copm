@@ -40,7 +40,9 @@ export async function render(w, app) {
           <label class="sr" for="urut">Urutkan</label>
           <select id="urut" class="isian" style="width:auto;min-height:34px;font-size:13px"><option value="batas">Tenggat terdekat</option><option value="masuk">Terbaru masuk</option><option value="prioritas">Prioritas</option><option value="status">Status</option></select>
           <span id="filter-aktif"></span><span class="meta" style="margin-left:auto" id="jumlah"></span>
+          <div class="tab tukar-tampilan" role="tablist" aria-label="Tampilan antrean"><button role="tab" data-tampil="tabel" aria-selected="${st.tampil !== 'kalender'}">Tabel</button><button role="tab" data-tampil="kalender" aria-selected="${st.tampil === 'kalender'}">Kalender</button></div>
         </div>
+        <div id="wadah-kalender" class="wadah-kalender" hidden></div>
         <div class="gulir-x tabel-antre"><table class="tabel"><thead><tr><th>Surat / desain</th><th class="kol-pemohon">Pemohon</th><th>Tenggat</th><th>Status</th></tr></thead><tbody id="baris">${kerangkaBaris(5, 4)}</tbody></table></div>
         <div class="daftar-kartu" id="baris-hp"></div>
         <div id="halaman-nav" style="display:flex;gap:8px;justify-content:flex-end;padding:12px 20px"></div>
@@ -60,6 +62,8 @@ export async function render(w, app) {
           <div style="display:flex;align-items:center;gap:10px"><span class="ikon-hangat" aria-hidden="true">${ikon('unggah', 16)}</span><h2 style="color:inherit;flex:1">Selesai, berkas final belum diunggah</h2><b class="jumlah-penting" id="jumlah-final"></b></div>
           <p class="kecil" style="margin:8px 0 10px">Ditandai selesai dengan "Upload nanti". Unggah berkas finalnya dari halaman tiket.</p>
           <div id="daftar-final" class="kecil daftar-final"></div></section>` : ''}
+        ${app.fitur('modul_program') && app.izin('program_lihat') ? '<section id="kartu-program" class="kartu pad ringkas-program"><div class="kerangka" style="height:60px"></div></section>' : ''}
+        <section id="kartu-agenda" class="kartu pad"><div class="kerangka" style="height:80px"></div></section>
         ${tautanCepat(app)}
       </aside>
     </div>`;
@@ -73,6 +77,8 @@ export async function render(w, app) {
   $('#cari', w).addEventListener('input', tundaRingan(e => { st.q = e.target.value.trim(); st.halaman = 1; muat(); }, 300));
   pasangBersih(w);
   pasangFavikon(w);
+  pasangAgendaBeranda(w, app);
+  pasangProgramBeranda(w, app);
   $('#btn-lonceng', w).addEventListener('click', () => panelLonceng(w));
   const segarLonceng = () => { const t = $('.lonceng-titik', w); if (t) t.hidden = !dataLonceng().jumlah; };
   document.addEventListener('copm:lonceng', segarLonceng); segarLonceng();
@@ -169,6 +175,40 @@ function jalankanJam(w) {
   };
   tulis();
   timerJam = setInterval(tulis, 10000);
+}
+
+// ---- v3.0: ringkasan Program (mini bar fase per skema + perlu tindakan untuk peranku)
+async function pasangProgramBeranda(w, app) {
+  const k = $('#kartu-program', w); if (!k) return;
+  try {
+    const d = await api('ringkasProgram');
+    const total = p => Object.values(p.fase).reduce((a, b) => a + b, 0);
+    k.innerHTML = `<div style="display:flex;align-items:baseline;gap:6px"><h2 style="flex:1">Program</h2><a class="tombol-mini" href="#/program">Buka</a></div>
+      ${d.per.filter(p => total(p)).map(p => { const s = d.skema.find(x => x.kode === p.kode), t = total(p); return `<div><div style="display:flex;justify-content:space-between" class="kecil"><b>${esc(s.nama)}</b><span class="meta">${t} aktif</span></div>
+        <div class="bar-fase" title="${d.fase.map(([f, l]) => `${l}: ${p.fase[f]}`).join(' · ')}">${d.fase.map(([f, , wr]) => p.fase[f] ? `<span class="w-${wr}" style="width:${p.fase[f] / t * 100}%"></span>` : '').join('')}</div></div>`; }).join('') || '<p class="meta" style="margin:0">Belum ada kasus aktif.</p>'}
+      ${d.perluTindakan.length ? `<div><b class="kecil">Perlu tindakanmu (${d.perluTindakan.length})</b>${d.perluTindakan.slice(0, 5).map(x => `<a class="baris-agenda" href="#/kasus/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(x.skema)}</span><span class="baris-agenda-isi"><b>${esc(x.nama)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div>` : ''}`;
+  } catch (e) { k.remove(); }
+}
+
+// ---- v2.4: Agenda (kolom kanan) + tukar Tabel ⇄ Kalender. Modul kalender dimuat hanya saat Beranda dibuka.
+async function pasangAgendaBeranda(w, app) {
+  const m = await import('../kalender.js');
+  const wadah = $('#kartu-agenda', w); if (!wadah) return;
+  wadah.outerHTML = m.kartuAgenda();
+  const kal = { saatBerubah: () => ag && ag.segar(true) };
+  const ag = await m.pasangAgenda(w, app, () => { if (st.tampil === 'kalender' && kal.segar) kal.segar(); });
+  const tampil = async mode => {
+    st.tampil = mode;
+    $$('[data-tampil]', w).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tampil === mode)));
+    const kalender = mode === 'kalender';
+    $('#wadah-kalender', w).hidden = !kalender;
+    ['.tabel-antre', '#baris-hp', '#halaman-nav'].forEach(q => { const el = $(q, w); if (el) el.style.display = kalender ? 'none' : ''; });
+    if (kalender) await m.tampilKalender($('#wadah-kalender', w), app, kal);
+  };
+  $$('[data-tampil]', w).forEach(b => b.addEventListener('click', () => tampil(b.dataset.tampil)));
+  if (st.tampil === 'kalender') tampil('kalender');
+  const segar = () => { if (!document.body.contains(w)) return document.removeEventListener('copm:agenda-segar', segar); ag && ag.segar(false); if (st.tampil === 'kalender' && kal.segar) kal.segar(); };
+  document.addEventListener('copm:agenda-segar', segar);
 }
 
 // ---- v2.3 (#7): Lihat · Selesai · Batal langsung dari antrean

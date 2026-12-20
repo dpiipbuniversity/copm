@@ -1,21 +1,44 @@
 // Cangkang aplikasi: sesi, referensi (cache-first), router hash, tata letak, lonceng (versiData saat tab aktif).
-import { api, sesi, simpanSesi, demo, waktuTerakhir, GalatApi } from './api.js';
+import { api, sesi, simpanSesi, demo, waktuTerakhir, GalatApi, lingkunganUji } from './api.js';
 import * as cache from './cache.js';
 import { esc, ikon, toast, inisial, $, modal } from './ui.js';
 import { VERSI_WEB } from './config.js';
+
+// v2.4 (#10): galat browser dikirim ke Log galat admin (maks. 5 per sesi halaman, tanpa duplikat, tanpa memblokir).
+const galatTerkirim = new Set();
+function kirimGalat(pesan, detail) {
+  try {
+    const kunci = String(pesan).slice(0, 120);
+    if (!pesan || galatTerkirim.has(kunci) || galatTerkirim.size >= 5 || /^(Script error|ResizeObserver)/.test(kunci)) return;
+    galatTerkirim.add(kunci);
+    api('catatGalat', { pesan: String(pesan), detail: String(detail || '').slice(0, 1500), halaman: location.hash.slice(0, 200), versi: VERSI_WEB }).catch(() => {});
+  } catch (e) {}
+}
+window.addEventListener('error', e => kirimGalat(e.message, (e.error && e.error.stack) || `${e.filename}:${e.lineno}:${e.colno}`));
+window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (r instanceof GalatApi) return; kirimGalat(r.message || String(r), r.stack); });
 
 export const app = {
   ref: null, sesi: sesi(), versi: 0,
   get admin() { return !!(this.sesi && this.sesi.peran === 'admin'); },
   get nama() { return this.sesi ? this.sesi.nama : ''; },
   muatUlang: () => tampil(),
-  segarkanRef: async () => { app.ref = await api('init'); await cache.simpan('ref', app.ref); }
+  get peran() { return (this.sesi && this.sesi.peran) || 'staf'; },
+  /** v2.5: izin dari server (matriks peran, bisa diubah admin). */
+  izin(k) { return !!(this.ref && this.ref.sesi && (this.ref.sesi.izin || []).includes(k)); },
+  fitur(k) { return !!(this.ref && this.ref.pengaturan && /^(ya|true|1)$/i.test(String(this.ref.pengaturan[k] || ''))); },
+  segarkanRef: async () => {
+    app.ref = await api('init'); await cache.simpan('ref', app.ref);
+    // sesi lokal ada tetapi server tidak mengenalinya lagi (mis. Pass Key kini wajib) → minta masuk ulang
+    if (app.sesi && !app.ref.sesi && !demo()) document.dispatchEvent(new CustomEvent('copm:sesi-habis'));
+    else if (app.sesi && app.ref.sesi && app.ref.sesi.peran !== app.sesi.peran) { app.sesi = { ...app.sesi, peran: app.ref.sesi.peran }; simpanSesi(app.sesi); }
+  }
 };
 
 const RUTE = {
   masuk: () => import('./hal/masuk.js'), beranda: () => import('./hal/beranda.js'), ajukan: () => import('./hal/ajukan.js'),
   tiket: () => import('./hal/tiket.js'), arsip: () => import('./hal/arsip.js'), nomor: () => import('./hal/nomor.js'),
-  direktori: () => import('./hal/direktori.js'), lainnya: () => import('./hal/lainnya.js'), pengguna: () => import('./hal/pengguna.js')
+  direktori: () => import('./hal/direktori.js'), lainnya: () => import('./hal/lainnya.js'), pengguna: () => import('./hal/pengguna.js'),
+  tim: () => import('./hal/tim.js'), program: () => import('./hal/program.js'), kasus: () => import('./hal/kasus.js'), pusat: () => import('./hal/pusat.js')
 };
 const MENU = [['beranda', 'Beranda', 'rumah'], ['arsip', 'Arsip', 'arsip'], ['nomor', 'Nomor surat', 'nomor'], ['direktori', 'Direktori', 'orang'], ['lainnya', 'Lainnya', 'lain']];
 
@@ -26,13 +49,17 @@ function rute() {
 export function pergi(jalur) { if (location.hash !== '#/' + jalur) location.hash = '#/' + jalur; else tampil(); }
 
 function kerangka(aktif) {
-  const menu = (cls) => MENU.map(([k, l, i]) => `<a href="#/${k}" ${aktif === k ? 'aria-current="page"' : ''}>${ikon(i, cls ? 20 : 18)}<span>${l}</span></a>`).join('');
-  return `<div class="kerangka-app">
+  const tambahan = [['tim', 'Tim DPI', 'orang']];
+  if (app.fitur('modul_program') && app.izin('program_lihat')) tambahan.unshift(['program', 'Program', 'arsip'], ['pusat', 'SK & Pencairan', 'nomor']);
+  const daftar = cls => cls ? MENU : [...MENU.slice(0, 4), ...tambahan, MENU[4]];
+  const menu = (cls) => daftar(cls).map(([k, l, i]) => `<a href="#/${k}" ${aktif === k || (aktif === 'kasus' && k === 'program') ? 'aria-current="page"' : ''}>${ikon(i, cls ? 20 : 18)}<span>${l}</span></a>`).join('');
+  return `${lingkunganUji ? '<div class="pita-uji" role="status">LINGKUNGAN UJI · data di sini terpisah dari COPM yang dipakai staf · <a href="?lingkungan=produksi#/beranda">Kembali ke produksi</a></div>' : ''}<div class="kerangka-app">
     <aside class="sisi" aria-label="Navigasi">
       <a class="merek" href="#/beranda"><img src="img/emblem.webp" alt="Emblem IPB" width="36" height="36"><span><b>COPM</b><span>Direktorat Pendidikan Internasional</span></span></a>
+      <button type="button" class="tombol-cari-global" data-cari-global>${ikon('cari', 16)}<span>Cari semua</span><kbd>Ctrl K</kbd></button>
       <nav class="nav" aria-label="Menu utama">${menu()}</nav>
       <div class="pengguna-kartu"><a href="#/lainnya" class="ke-akun" title="Pengaturan akun"><span class="avatar">${esc(inisial(app.nama))}</span>
-        <span style="min-width:0;flex:1"><b class="potong" style="display:block;font-size:13px">${esc(app.nama)}</b><span class="meta">${app.admin ? 'Admin' : 'Staf'}${demo() ? ' · demo' : ''} · Akun →</span></span></a>
+        <span style="min-width:0;flex:1"><b class="potong" style="display:block;font-size:13px">${esc(app.nama)}</b><span class="meta">${({ admin: 'Admin', pimpinan: 'Pimpinan', keuangan: 'Keuangan', evaluator: 'Evaluator' })[app.peran] || 'Staf'}${demo() ? ' · demo' : ''}${lingkunganUji ? ' · UJI' : ''} · Akun →</span></span></a>
         <button class="tombol ikon hantu" type="button" data-tema aria-label="Ganti tema terang/gelap">${ikon(document.documentElement.dataset.tema === 'gelap' ? 'matahari' : 'bulan')}</button></div>
     </aside>
     <main class="utama" id="isi" tabindex="-1"><div class="wadah" id="halaman"></div>
@@ -120,3 +147,11 @@ export async function setelahMasuk(s) {
   await tampil();
   if ('serviceWorker' in navigator && !demo() && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+
+// v2.6: pencarian global — Ctrl/⌘ K atau "/" (bila tidak sedang mengetik), atau tombol "Cari semua".
+const bukaCari = () => { if (app.sesi) import('./cari.js').then(m => m.buka()); };
+document.addEventListener('keydown', e => {
+  const ketik = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || (document.activeElement || {}).isContentEditable;
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !ketik)) { e.preventDefault(); bukaCari(); }
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-cari-global]')) bukaCari(); });

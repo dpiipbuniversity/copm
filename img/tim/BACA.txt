@@ -1,0 +1,2 @@
+Foto anggota tim (opsional): nama.webp (persegi, ±240 px).
+Lalu isi kolom Foto di Tim DPI dengan img/tim/nama.webp.

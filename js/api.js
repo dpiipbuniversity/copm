@@ -1,11 +1,15 @@
 // Lapisan API: satu pintu ke Worker. Token sesi di header Authorization; Pass Key tidak pernah disimpan.
-import { API_URL } from './config.js';
+import { API_URL, API_URL_UJI } from './config.js';
 
-const KUNCI_SESI = 'copm_sesi';
+// v2.5: pilihan lingkungan disimpan per tab; sesi & cache lingkungan uji terpisah dari produksi.
+const parLingk = new URLSearchParams(location.search).get('lingkungan');
+try { if (parLingk === 'uji') sessionStorage.setItem('copm_lingkungan', 'uji'); else if (parLingk === 'produksi') sessionStorage.removeItem('copm_lingkungan'); } catch (e) {}
+export const lingkunganUji = (() => { try { return sessionStorage.getItem('copm_lingkungan') === 'uji' && !!API_URL_UJI; } catch (e) { return false; } })();
+const KUNCI_SESI = lingkunganUji ? 'copm_sesi_uji' : 'copm_sesi';
 export const demo = () => !aturan.url;
 // ?api=… hanya untuk uji di komputer sendiri (localhost), supaya tautan palsu tidak bisa mengalihkan Pass Key ke server lain.
 const lokal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const aturan = { url: (lokal && new URLSearchParams(location.search).get('api')) || API_URL };
+const aturan = { url: (lokal && new URLSearchParams(location.search).get('api')) || (lingkunganUji ? API_URL_UJI : API_URL) };
 let ms = { server: 0, total: 0 };
 export const waktuTerakhir = () => ms;
 
@@ -19,7 +23,7 @@ export async function api(aksi, data = {}, opsi = {}) {
   if (demo()) { const { demoApi } = await import('./demo.js'); return demoApi(aksi, data); }
   const s = sesi();
   const body = JSON.stringify({ aksi, data: { ...data, ...(s && !s.token ? { _nama: s.nama } : {}) } });
-  const baca = /^(init|awal|daftar|detail|cari|notif|versi|perubahan|komentarBaru|akun|statusSistem|dataRekap)/.test(aksi);
+  const baca = /^(init|awal|daftar|detail|cari|notif|versi|perubahan|komentarBaru|akun|statusSistem|dataRekap|ringkas|konfigurasi)/.test(aksi);
   const coba = baca ? 3 : 1;
   for (let i = 0; i < coba; i++) {
     const t0 = performance.now();
