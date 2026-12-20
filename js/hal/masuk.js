@@ -14,10 +14,9 @@ export async function render(w, app, param = []) {
     .map(x => /^https:/.test(x) ? x.replace(/sz=w\d+$/, 'sz=w1920') : 'img/kegiatan/' + x);
   const foto = [...((app.ref && app.ref.fotoMasuk) || []).map(urlFoto).filter(Boolean), ...lama];
   const detik = Math.min(30, Math.max(4, Number(pf.foto_masuk_detik) || 8));
-  w.innerHTML = `<div class="masuk-latar${foto.length ? ' mode-foto' : ''}" style="--d:${detik}s">
+  w.innerHTML = `<div class="masuk-latar${foto.length ? ' mode-foto' : ''}">
     ${pratinjau ? '<p class="pita-pratinjau" role="status">Pratinjau halaman masuk · tombol Masuk dimatikan · tutup tab ini untuk kembali</p>' : ''}
-    ${foto.length ? `<div class="panggung-foto" aria-hidden="true"><div class="lapis"><img alt="" decoding="async" referrerpolicy="no-referrer"></div><div class="lapis"><img alt="" decoding="async" referrerpolicy="no-referrer"></div></div><div class="tirai-foto" aria-hidden="true"></div>
-      ${foto.length > 1 && foto.length <= 24 ? `<div class="titik-foto" aria-hidden="true">${foto.map(() => '<i></i>').join('')}</div>` : ''}` : ''}
+    ${foto.length ? mozaik() : ''}
     <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
     <div class="kilau-garis" aria-hidden="true"></div>
     <form class="kartu-masuk" novalidate>
@@ -34,7 +33,7 @@ export async function render(w, app, param = []) {
         <p class="meta masuk-anak" style="${urut()};margin:0;text-align:center">Staf tanpa Pass Key cukup pilih nama. Pass Key bisa diatur di menu Lainnya → Akun.</p>
         ${!pengguna.length ? '<p class="pil kuning" style="white-space:normal">Daftar nama belum termuat. Periksa internet lalu muat ulang.</p>' : ''}
       </div></form></div>`;
-  if (foto.length) putarFoto(w, foto, detik);
+  if (foto.length) putarUbin(w, foto, detik);
   const f = w.querySelector('form'), sel = $('#nama', f), gPk = f.querySelector('[data-kolom="passkey"]');
   if (pratinjau) { const t = f.querySelector('[type=submit]'); t.disabled = true; t.textContent = 'Masuk (pratinjau)'; }
   const segar = () => { const o = sel.selectedOptions[0]; gPk.hidden = !(o && o.dataset.pk === '1'); };
@@ -58,28 +57,41 @@ export async function render(w, app, param = []) {
   });
 }
 
-/** Dua lapis gambar bergantian: lapis berikutnya dimuat dulu (tidak berkedip), lalu memudar masuk sambil bergerak pelan (Ken Burns).
- *  Urutan mulai acak supaya tiap kunjungan terasa baru. Berhenti sendiri saat halaman masuk ditinggalkan. "Kurangi gerak" → foto diam. */
-function putarFoto(w, foto, detik) {
-  const lapis = [...w.querySelectorAll('.panggung-foto .lapis')], titik = [...w.querySelectorAll('.titik-foto i')];
+/* v3.4.1: foto dalam ubin kecil di kiri & kanan kartu (latar tetap aurora gradien). Tiap ubin melayang dan berganti foto
+ * dengan iramanya sendiri; tepi luar kelompok memudar ke latar supaya menyatu. Di layar sempit: satu pita ubin di atas kartu.
+ * Hanya transform/opacity; "kurangi gerak" → ubin diam dengan satu foto. */
+// [kiri %, atas %, lebar px, rasio] — kiri/atas relatif terhadap wadah sisi; kanan dicerminkan.
+const SLOT = [[12, 5, 118, 1], [56, 3, 104, 1.2], [8, 29, 150, .8], [58, 27, 124, 1], [14, 58, 112, 1.15], [56, 55, 140, .8], [22, 84, 98, 1], [62, 83, 108, 1]];
+const SLOT_KANAN = [[10, 7, 128, 1], [54, 3, 100, 1.25], [14, 33, 104, 1], [52, 30, 150, .8], [8, 57, 140, .8], [58, 60, 112, 1.1], [18, 85, 110, 1], [60, 86, 96, 1]];
+const ubin = (sisi, i, [x, y, lebar, rasio]) => `<div class="ubin-foto" style="${sisi === 'kiri' ? 'left' : 'right'}:${x}%;top:${y}%;--w:${lebar}px;--r:${rasio};--i:${i}"><div class="ubin-gerak"><span class="lapis tampil"><img alt="" decoding="async" referrerpolicy="no-referrer"></span><span class="lapis"><img alt="" decoding="async" referrerpolicy="no-referrer"></span></div></div>`;
+const mozaik = () => `<div class="mozaik kiri" aria-hidden="true">${SLOT.map((sl, i) => ubin('kiri', i, sl)).join('')}</div>
+  <div class="mozaik kanan" aria-hidden="true">${SLOT_KANAN.map((sl, i) => ubin('kanan', i + SLOT.length, sl)).join('')}</div>
+  <div class="mozaik pita" aria-hidden="true">${SLOT.slice(0, 6).map((sl, i) => ubin('kiri', i + 2 * SLOT.length, [i * 17 + 1, 0, 88, 1])).join('')}</div>`;
+
+function putarUbin(w, foto, detik) {
   const tenang = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let i = Math.floor(Math.random() * foto.length), aktif = 0, gerak = 0, waktu = null;
+  const daftar = [...w.querySelectorAll('.mozaik .ubin-foto')];
+  const acak = Math.floor(Math.random() * foto.length);
   const muat = src => new Promise(ok => { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => ok(true); im.onerror = () => ok(false); im.src = src; });
-  const tampilkan = async () => {
-    if (!document.body.contains(w)) return;
-    let src = foto[i], ok = await muat(src), coba = 0;
-    while (!ok && coba++ < foto.length) { i = (i + 1) % foto.length; src = foto[i]; ok = await muat(src); }
-    if (!ok || !document.body.contains(w)) return;
-    const baru = lapis[aktif], lama = lapis[1 - aktif];
-    baru.querySelector('img').src = src;
-    baru.classList.remove('gerak-a', 'gerak-b', 'gerak-c'); void baru.offsetWidth;
-    if (!tenang) baru.classList.add(['gerak-a', 'gerak-b', 'gerak-c'][gerak++ % 3]);
-    baru.style.setProperty('--d', (detik + 2) + 's'); baru.style.zIndex = 2; lama.style.zIndex = 1;
-    baru.classList.add('tampil'); setTimeout(() => lama.classList.remove('tampil'), 1700);
-    titik.forEach((t, n) => { t.classList.toggle('aktif', n === i); t.classList.toggle('lewat', false); });
-    aktif = 1 - aktif; i = (i + 1) % foto.length;
-    if (!tenang && foto.length > 1) { const lanjut = foto[i]; muat(lanjut); waktu = setTimeout(tampilkan, detik * 1000); }
-  };
-  tampilkan();
-  window.addEventListener('hashchange', () => clearTimeout(waktu), { once: true });
+  const waktu = [];
+  daftar.forEach((u, n) => {
+    // tiap ubin punya irama sendiri: melayang (durasi & tunda berbeda) dan berganti foto (detik ± acak)
+    u.style.setProperty('--lama', (9 + (n * 7) % 9) + 's');
+    u.style.setProperty('--tunda', (-(n * 1.7) % 9).toFixed(1) + 's');
+    let k = (acak + n) % foto.length, aktif = 0;
+    const lapis = [...u.querySelectorAll('.lapis')];
+    const ganti = async (awal) => {
+      if (!document.body.contains(w)) return;
+      const src = foto[k]; k = (k + daftar.length) % foto.length;
+      if (!(await muat(src))) { if (awal) u.classList.add('kosong'); return jadwal(); }
+      const baru = awal ? lapis[0] : lapis[1 - aktif], lama = lapis[aktif];
+      baru.querySelector('img').src = src;
+      if (!awal) { baru.classList.add('tampil'); lama.classList.remove('tampil'); aktif = 1 - aktif; }
+      u.classList.add('siap');
+      jadwal();
+    };
+    const jadwal = () => { if (!tenang && foto.length > 1) waktu.push(setTimeout(() => ganti(false), (detik + (n * 2.3) % 6) * 1000)); };
+    setTimeout(() => ganti(true), tenang ? 0 : 80 * n);
+  });
+  window.addEventListener('hashchange', () => waktu.forEach(clearTimeout), { once: true });
 }

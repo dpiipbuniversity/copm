@@ -32,7 +32,7 @@ function gambar(w, app, d) {
       ${izin.kelola ? `<button type="button" class="tombol ikon" id="btn-menu" aria-label="Menu kelola">${ikon('lain')}</button>` : ''}</div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <div class="chip-baris" style="align-items:center">${pilStatus(p.status, p.substatus)} ${p.status !== 'Selesai' && p.status !== 'Dibatalkan' ? pilPrioritas(p.prioritas) : ''}${p.final_menyusul === 'ya' ? ' <span class="pil kuning">Berkas final menyusul</span>' : ''}
-        <span class="meta">Pemohon: ${esc(p.pemohon)}${p.sumber && p.sumber !== 'COPM' ? ` (dicatat admin, sumber ${esc(p.sumber)})` : ''} · masuk ${fTanggalWaktu(p.dibuat_pada)}${p.antrean ? ` · antrean ke-${p.antrean}` : ''}</span></div>
+        <span class="meta">Pemohon: ${esc(p.pemohon)}${p.sumber === 'Sheet Keuangan' ? ' <span class="pil langit">dari sheet Kebutuhan Surat Keuangan</span>' : p.sumber && p.sumber !== 'COPM' ? ` (dicatat admin, sumber ${esc(p.sumber)})` : ''} · masuk ${fTanggalWaktu(p.dibuat_pada)}${p.antrean ? ` · antrean ke-${p.antrean}` : ''}</span></div>
       <h1>${esc(p.perihal)}</h1>
     </div>
     <div class="dua-kolom">
@@ -85,6 +85,10 @@ function infoGrid(p) {
   if (p.agenda_id) t('Kegiatan', `<a href="#/kegiatan/${encodeURIComponent(p.agenda_id)}"><span class="kd w-magenta">[AGN]</span> Buka kegiatan, dana &amp; keperluan</a>`);
   t('Tenggat', p.batas_keperluan ? fTanggal(p.batas_keperluan, true) : '');
   t('Estimasi selesai', p.estimasi_selesai ? fTanggal(p.estimasi_selesai) : '');
+  // v3.4.1: isian asli dari sheet Kebutuhan Surat Keuangan
+  if (p.jenis_sheet) t('Jenis (sheet)', esc(p.jenis_sheet));
+  if (p.waktu_sheet) t('Waktu (sheet)', esc(p.waktu_sheet));
+  if (p.tautan_sheet) t('Link Drive (sheet)', p.tautan_sheet.split('\n').map(u => /^https:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.length > 60 ? u.slice(0, 58) + '…' : u)}</a>` : esc(u)).join('<br>'));
   ['link_draft', 'link_referensi', 'link_bahan_mentah'].forEach(k => { if (p[k]) t({ link_draft: 'Tautan draf', link_referensi: 'Referensi', link_bahan_mentah: 'Bahan mentah' }[k], `<a href="${esc(p[k])}" target="_blank" rel="noopener">${esc(p[k])}</a>`); });
   t('Catatan pemohon', esc(p.catatan_pemohon)); t('Catatan admin', esc(p.catatan_admin));
   return baris.join('');

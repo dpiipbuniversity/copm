@@ -97,7 +97,11 @@ const judulBlok = (j, d) => `<div class="adm-kepala"><h2>${j}</h2>${d ? `<p clas
 
 // ---------------------------------------------------------------- Tampilan
 async function panelTampilan(panel, app) {
+  const tenang = matchMedia('(prefers-reduced-motion: reduce)').matches;
   panel.innerHTML = judulBlok('Tampilan', 'Yang dilihat semua orang saat membuka DPI HUB.') + `
+    <div class="adm-baris"><div class="adm-label"><b>Animasi di perangkat ini</b><span class="meta">${tenang
+      ? 'Perangkat ini meminta <b>kurangi gerak</b>, jadi semua animasi DPI HUB (aurora, halo, foto) sengaja diam. Untuk menyalakan: Ubuntu → Settings → Accessibility → <b>Animation Effects</b> nyala; Windows → Settings → Accessibility → Visual effects → <b>Animation effects</b> nyala; macOS → Accessibility → Display → <b>Reduce motion</b> mati. Lalu muat ulang halaman.'
+      : 'Animasi menyala. Perangkat yang memilih "kurangi gerak" akan melihat versi diam.'}</span></div><span class="pil ${tenang ? 'kuning' : 'hijau'}">${tenang ? 'Diam (kurangi gerak)' : 'Bergerak'}</span></div>
     <div class="adm-blok" id="blok-foto"><div class="adm-label"><b>Foto halaman masuk</b><span class="meta">Pilih satu folder (atau beberapa foto) dari komputer. Foto diperkecil otomatis lalu tampil bergantian dengan gerak lembut. Tanpa batas jumlah. Jangan pakai foto mahasiswa tanpa izin.</span></div>
       <div class="chip-baris"><label class="tombol utama">${ikon('unggah', 16)} Pilih folder<input type="file" id="fm-folder" webkitdirectory directory multiple accept="image/*" hidden></label>
         <label class="tombol">${ikon('gambar', 16)} Pilih foto<input type="file" id="fm-berkas" multiple accept="image/jpeg,image/png,image/webp" hidden></label>
@@ -113,8 +117,9 @@ async function panelTampilan(panel, app) {
     let d; try { d = await api('daftarFotoMasuk'); } catch (e) { galeri.innerHTML = `<p class="meta">${esc(e.message)}</p>`; return; }
     galeri.innerHTML = d.foto.length ? `<div class="fm-kepala meta"><span>${d.foto.length} foto · ${d.foto.filter(f => f.aktif === 'ya').length} tampil</span>
         <button type="button" class="tombol-mini" id="fm-pilih-semua">Pilih semua</button><button type="button" class="tombol-mini" data-fm="tampil" disabled>Tampilkan</button><button type="button" class="tombol-mini" data-fm="sembunyi" disabled>Sembunyikan</button><button type="button" class="tombol-mini batal" data-fm="hapus" disabled>Hapus</button></div>
-      <div class="fm-grid">${d.foto.map(f => `<label class="fm-ubin${f.aktif === 'ya' ? '' : ' mati'}" title="${esc(f.nama)} · ${Math.round(Number(f.ukuran) / 1024)} KB"><input type="checkbox" data-id="${esc(f.id)}"><img loading="lazy" alt="${esc(f.nama)}" src="${esc(urlFoto(f.id))}" onerror="this.style.opacity=.25">${f.aktif === 'ya' ? '' : '<span class="fm-lencana">disembunyikan</span>'}</label>`).join('')}</div>`
+      <div class="fm-grid">${d.foto.map(f => `<label class="fm-ubin${f.aktif === 'ya' ? '' : ' mati'}" title="${esc(f.nama)} · ${Math.round(Number(f.ukuran) / 1024)} KB"><input type="checkbox" data-id="${esc(f.id)}"><img loading="lazy" alt="${esc(f.nama)}" src="${esc(urlFoto(f.id))}">${f.aktif === 'ya' ? '' : '<span class="fm-lencana">disembunyikan</span>'}</label>`).join('')}</div>`
       : '<p class="meta" style="margin:0">Belum ada foto. Halaman masuk memakai latar aurora.</p>';
+    $$('.fm-grid img', galeri).forEach(i => i.addEventListener('error', () => { i.style.opacity = '.25'; }));
     const pilihan = () => $$('.fm-grid input:checked', galeri).map(c => c.dataset.id);
     const segarTombol = () => $$('[data-fm]', galeri).forEach(b => { b.disabled = !pilihan().length; });
     $$('.fm-grid input', galeri).forEach(c => c.onchange = segarTombol);
@@ -170,7 +175,7 @@ async function panelFitur(panel, app) {
   panel.innerHTML = judulBlok('Fitur', 'Nyalakan hanya yang dipakai. Fitur yang dimatikan tersembunyi, datanya tetap aman dan muncul lagi saat dinyalakan.') + `
     ${barisPengaturan('modul_dana', { judul: 'Kegiatan & Dana', ket: 'Pengajuan dana internal (Ready/Done), kegiatan, dan kebutuhan surat kegiatan. Hanya terlihat bila masuk dengan Pass Key.' })}
     ${barisPengaturan('modul_program', { judul: 'Hibah EQUITY', ket: 'Usulan → seleksi → SK & kontrak → termin → luaran. Di produksi tetap mati sampai pimpinan menyetujui.' })}
-    <div class="adm-pemisah"><b class="kecil">Disembunyikan di v3.4</b><span class="meta">Hasil audit: manfaatnya sudah ada di fitur lain atau fondasinya belum kuat.</span></div>
+    <div class="adm-pemisah"><b class="kecil">Disembunyikan</b><span class="meta">Hasil audit: manfaatnya sudah ada di fitur lain atau fondasinya belum kuat.</span></div>
     ${barisPengaturan('fitur_keperluan', { judul: 'Keperluan kegiatan', ket: 'Daftar ruang/konsumsi/transport per kegiatan. Tumpang tindih dengan rincian Pengajuan dana dan centang kebutuhan surat.' })}
     ${barisPengaturan('fitur_tautan_cepat', { judul: 'Tautan cepat di Beranda', ket: 'Isinya warisan v1.5 dan belum bisa diubah dari aplikasi. Menu samping dan Cari semua (Ctrl K) sudah menggantikannya.' })}`;
   pasangBaris(panel, app);
@@ -295,7 +300,7 @@ async function panelAkses(panel, app) {
 // ---------------------------------------------------------------- Sistem
 async function panelSistem(panel, app) {
   panel.innerHTML = judulBlok('Sistem', 'Sinkron dengan Google Sheet, rekap, dan catatan galat.') + `
-    <div class="adm-baris"><div class="adm-label"><b>Sinkronkan sekarang</b><span class="meta">Tarik & tulis sheet nomor surat (Keterangan dan Nama Pemakai) lalu cermin data ke Sheet, tanpa menunggu jadwal otomatis (±10 menit). Butuh jembatan Apps Script v3.4.</span><span class="meta" id="sinkron-status"></span></div>
+    <div class="adm-baris"><div class="adm-label"><b>Sinkronkan sekarang</b><span class="meta">Sekaligus: sheet nomor surat, sheet PENGAJUAN DANA (tab per bulan), sheet KEBUTUHAN SURAT Keuangan (tab tahun), lalu cermin data ke Sheet. Tanpa menunggu jadwal otomatis (5–10 menit). Butuh jembatan Apps Script DPI HUB 2.0.</span><span class="meta" id="sinkron-status"></span></div>
       <button type="button" class="tombol utama" id="btn-sinkron">${ikon('sinkron', 16)} Sinkronkan</button></div>
     <div class="adm-baris"><div class="adm-label"><b>Rekap bulanan (.xlsx)</b><span class="meta">Semua pengajuan satu bulan, satu tab per ekosistem.</span></div>
       <div class="chip-baris"><label class="sr" for="r-bulan">Bulan rekap</label><input id="r-bulan" type="month" class="isian" style="width:auto" value="${hariIni().slice(0, 7)}"><button class="tombol" id="btn-rekap">${ikon('unduh', 16)} Unduh</button></div></div>
@@ -305,7 +310,10 @@ async function panelSistem(panel, app) {
       <div id="galat-daftar" class="galat-daftar meta">Klik Muat untuk melihat.</div></div>`;
   const statusSinkron = async () => {
     try { const s = await api('statusSistem'); let n = {}; try { n = JSON.parse(s.meta.sinkron_nomor || '{}'); } catch (e) {}
-      $('#sinkron-status', panel).innerHTML = n.waktu ? `Terakhir: ${esc(fTanggalWaktu(n.waktu))} · ${n.ok ? 'berhasil' : '<b>gagal</b>'}${n.ok ? ` · ${n.baru || 0} nomor baru, ${n.diperbarui || 0} diperbarui${n.ditulis ? `, ${n.ditulis} ditulis ke sheet` : ''}` : ' · ' + esc(n.pesan || '')}` : 'Belum pernah tercatat.';
+      const rin = (k, label, f) => { let x = {}; try { x = JSON.parse(s.meta[k] || '{}'); } catch (e) {} return x.waktu ? `<br>${label}: ${esc(fTanggalWaktu(x.waktu))} · ${x.ok ? f(x) : '<b>gagal</b> · ' + esc(x.pesan || '')}${x.mode ? ` · mode ${esc(x.mode)}` : ''}` : `<br>${label}: belum pernah`; };
+      const tambahan = rin('sinkron_dana', 'Dana', x => `${x.dibaca} baris dibaca, ${x.baru} baru, ${x.diperbarui} diperbarui${x.ditulis || x.ditambah ? `, ${x.ditulis} ditulis & ${x.ditambah} ditambah ke sheet` : ''}${x.bentrok ? `, ${x.bentrok} bentrok` : ''}`)
+        + rin('sinkron_surat', 'Kebutuhan surat', x => `${x.dibaca} baris dibaca, ${x.baru} baru, ${x.diperbarui} diperbarui${x.ditulis ? `, ${x.ditulis} ditulis ke sheet` : ''}${x.bentrok ? `, ${x.bentrok} bentrok` : ''}`);
+      $('#sinkron-status', panel).innerHTML = (n.waktu ? `Terakhir: ${esc(fTanggalWaktu(n.waktu))} · ${n.ok ? 'berhasil' : '<b>gagal</b>'}${n.ok ? ` · ${n.baru || 0} nomor baru, ${n.diperbarui || 0} diperbarui${n.ditulis ? `, ${n.ditulis} ditulis ke sheet` : ''}` : ' · ' + esc(n.pesan || '')}` : 'Nomor: belum pernah tercatat.') + tambahan;
       $('#status-sistem', panel).innerHTML = `Versi ${esc(s.versi)} · ${Object.entries(s.jumlah).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}<br>Cermin Sheet terakhir: ${esc(s.meta.cermin_terakhir || '—')} · Cadangan terakhir: ${esc(s.meta.cadangan_terakhir || '—')}`;
     } catch (e) { $('#sinkron-status', panel).textContent = e.message; }
   };
@@ -316,7 +324,9 @@ async function panelSistem(panel, app) {
     try {
       const r = await sinkronSekarang(), n = r.nomor || {};
       sibuk.ok('Selesai');
-      toast(typeof n === 'string' ? n : n.ok ? `Sinkron selesai: ${n.baru || 0} nomor baru, ${n.diperbarui || 0} diperbarui. Cermin Sheet: ${r.cermin}.` : `Sinkron nomor gagal: ${n.pesan}`, { galat: typeof n !== 'string' && !n.ok, lama: 9000 });
+      const ok = x => !x || typeof x === 'string' || x.ok;
+      const ring = (x, label) => typeof x === 'string' ? `${label}: ${x}` : x ? `${label}: ${x.ok ? `${x.baru || 0} baru, ${x.diperbarui || 0} diperbarui${x.ditulis ? `, ${x.ditulis} ditulis` : ''}` : 'gagal (' + x.pesan + ')'}` : '';
+      toast(['Sinkron selesai.', ring(n, 'Nomor'), ring(r.dana, 'Dana'), ring(r.surat, 'Kebutuhan surat')].filter(Boolean).join(' · '), { galat: !(ok(n) && ok(r.dana) && ok(r.surat)), lama: 12000 });
       await app.segarkanRef().catch(() => {}); document.dispatchEvent(new CustomEvent('copm:data-berubah')); statusSinkron();
     } catch (x) { sibuk.gagal(); toast(x.message, { galat: true, lama: 9000 }); }
   };

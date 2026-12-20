@@ -87,6 +87,6 @@ export async function sinkronSekarang() {
   const t = await api('mintaSinkron');
   const r = await fetch(t.url_jembatan, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ aksi: 'sinkron', token: t.token }) });
   const j = await r.json().catch(() => ({ ok: false, error: 'Jawaban jembatan tidak terbaca.' }));
-  if (!j.ok) throw new GalatApi(/Aksi tidak dikenal/.test(j.error || '') ? 'Jembatan Apps Script belum diperbarui ke v3.4 (lihat panduan pasang langkah jembatan).' : (j.error || 'Sinkron gagal.'));
+  if (!j.ok) throw new GalatApi(/Aksi tidak dikenal/.test(j.error || '') ? 'Jembatan Apps Script belum diperbarui ke DPI HUB 2.0 (lihat panduan pasang, langkah jembatan).' : (j.error || 'Sinkron gagal.'));
   return j.data;
 }
