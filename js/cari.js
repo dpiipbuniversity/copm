@@ -15,7 +15,7 @@ export function buka() {
   if (terbuka) { terbuka.querySelector('input').focus(); return; }
   const l = document.createElement('div');
   l.className = 'palet-latar';
-  l.innerHTML = `<div class="palet" role="dialog" aria-modal="true" aria-label="Cari di seluruh COPM">
+  l.innerHTML = `<div class="palet" role="dialog" aria-modal="true" aria-label="Cari di seluruh DPI HUB">
     <div class="palet-kepala">${ikon('cari', 18)}<input type="search" class="palet-isian" placeholder="Cari perihal, nomor, nama pejabat, agenda, tim…" aria-label="Kata kunci" autocomplete="off"><kbd>Esc</kbd></div>
     <div class="palet-hasil" role="listbox"><p class="meta palet-kosong">Ketik minimal 2 huruf. Panah ↑↓ untuk memilih, Enter untuk membuka.</p></div></div>`;
   document.body.appendChild(l); terbuka = l;

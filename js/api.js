@@ -11,6 +11,8 @@ export const demo = () => !aturan.url;
 const lokal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const aturan = { url: (lokal && new URLSearchParams(location.search).get('api')) || (lingkunganUji ? API_URL_UJI : API_URL) };
 let ms = { server: 0, total: 0 };
+/** v3.4: alamat gambar foto halaman masuk (GET /api/foto/:id, publik & di-cache). */
+export const urlFoto = id => aturan.url ? aturan.url.replace(/\/$/, '') + '/foto/' + encodeURIComponent(id) : '';
 export const waktuTerakhir = () => ms;
 
 export function sesi() { try { return JSON.parse(localStorage.getItem(KUNCI_SESI) || 'null'); } catch (e) { return null; } }
@@ -78,4 +80,13 @@ function keBase64(berkas) {
     fr.onerror = () => gagal(new GalatApi('Berkas tidak bisa dibaca.'));
     fr.readAsDataURL(berkas);
   });
+}
+
+/** v3.4: sinkron manual nomor surat + cermin Sheet lewat jembatan (bisa makan waktu ±10–60 detik). */
+export async function sinkronSekarang() {
+  const t = await api('mintaSinkron');
+  const r = await fetch(t.url_jembatan, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ aksi: 'sinkron', token: t.token }) });
+  const j = await r.json().catch(() => ({ ok: false, error: 'Jawaban jembatan tidak terbaca.' }));
+  if (!j.ok) throw new GalatApi(/Aksi tidak dikenal/.test(j.error || '') ? 'Jembatan Apps Script belum diperbarui ke v3.4 (lihat panduan pasang langkah jembatan).' : (j.error || 'Sinkron gagal.'));
+  return j.data;
 }

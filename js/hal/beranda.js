@@ -1,6 +1,6 @@
 import { api, unggah, GalatApi } from '../api.js';
 import * as cache from '../cache.js';
-import { JENIS_SURAT, daftarEkosistem, fRp, esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, favikon, pasangFavikon, modal, tampilkanGalat, tombolSibuk, $, $$, toast } from '../ui.js';
+import { JENIS_SURAT, daftarEkosistem, fRp, esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, favikon, pasangFavikon, modal, tampilkanGalat, tombolSibuk, $, $$, toast, singkatSkema } from '../ui.js';
 import { dataLonceng, pergi } from '../app.js';
 
 const st = { tab: '', kartu: '', q: '', halaman: 1, urut: 'batas', kat: '', kategori: '', ekosistem: '' };
@@ -64,12 +64,13 @@ export async function render(w, app) {
           <div style="display:flex;align-items:center;gap:10px"><span class="ikon-penting" aria-hidden="true">!</span><h2 style="color:inherit;flex:1">Perlu entri E-Office</h2><b class="jumlah-penting" id="jumlah-eoffice"></b></div>
           <div id="daftar-eoffice" class="kecil" style="display:flex;flex-direction:column;gap:6px;margin:10px 0 14px"></div>
           <a class="tombol tombol-penting" href="${esc(eoffice)}" target="_blank" rel="noopener">Buka E-Office ↗</a></section>` : ''}
+        ${app.admin ? '<section class="kartu pad kartu-keb" id="kartu-keb" hidden role="status"></section>' : ''}
         ${app.admin ? `<section class="kartu pad kartu-hangat" id="kartu-final" hidden role="status">
           <div style="display:flex;align-items:center;gap:10px"><span class="ikon-hangat" aria-hidden="true">${ikon('unggah', 16)}</span><h2 style="color:inherit;flex:1">Selesai, berkas final belum diunggah</h2><b class="jumlah-penting" id="jumlah-final"></b></div>
           <p class="kecil" style="margin:8px 0 10px">Ditandai selesai dengan "Upload nanti". Unggah berkas finalnya dari halaman tiket.</p>
           <div id="daftar-final" class="kecil daftar-final"></div></section>` : ''}
         ${app.fitur('modul_program') && app.izin('hibah_lihat') ? '<section id="kartu-program" class="kartu pad ringkas-program"><div class="kerangka" style="height:60px"></div></section>' : ''}
-        ${tautanCepat(app)}
+        ${app.fitur('fitur_tautan_cepat') ? tautanCepat(app) : ''}
       </aside>
     </div>`;
   document.getElementById('urut').value = st.urut;
@@ -94,6 +95,7 @@ export async function render(w, app) {
   pasangFavikon(w);
   pasangAgendaBeranda(w, app);
   pasangProgramBeranda(w, app);
+  if (app.admin) { kebW = w; kartuKebutuhan(w); }
   $('#btn-lonceng', w).addEventListener('click', () => panelLonceng(w));
   const segarLonceng = () => { const t = $('.lonceng-titik', w); if (t) t.hidden = !dataLonceng().jumlah; };
   document.addEventListener('copm:lonceng', segarLonceng); segarLonceng();
@@ -174,10 +176,14 @@ function tautanCepat(app) {
     <span class="ikon-berkas ikon-favikon ubin-ikon">${ikon('tautan', 16)}${favikon(x.url)}</span><span class="ubin-judul">${esc(x.judul)}</span></a>`).join('')}</div></section>`;
 }
 
-// Hiasan lingkaran warna-warni (sama dengan v2.0), titik dipindah ke cincin luar supaya tidak menutupi tanggal.
-const HIAS_TANGGAL = `<svg class="hias" aria-hidden="true" viewBox="0 0 260 260"><defs><linearGradient id="ht1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#233A90"/><stop offset="1" stop-color="#38BDF8"/></linearGradient><linearGradient id="ht2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/></linearGradient></defs>
-  <circle cx="130" cy="130" r="118" fill="none" stroke="url(#ht1)" stroke-width="1.5" opacity=".35"/><circle cx="130" cy="130" r="96" fill="none" stroke="url(#ht1)" stroke-width="1.5" opacity=".5"/><circle cx="130" cy="130" r="74" fill="none" stroke="url(#ht2)" stroke-width="1.5" opacity=".7"/>
-  <g class="orbit o1"><circle cx="226.7" cy="62.3" r="9" fill="url(#ht2)"/></g><g class="orbit o2"><circle cx="19" cy="170" r="6" fill="url(#ht1)"/></g><g class="orbit o3"><circle cx="130" cy="56" r="4" fill="url(#ht2)" opacity=".8"/></g></svg>`;
+// v3.4: halo mengorbit — tiap cincin berupa busur bergradasi (ekor komet) yang berputar bersama bolanya, kecepatan & arah berbeda.
+const HIAS_TANGGAL = `<svg class="hias" aria-hidden="true" viewBox="0 0 260 260"><defs><linearGradient id="ht1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#233A90"/><stop offset="1" stop-color="#38BDF8"/></linearGradient><linearGradient id="ht2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  <radialGradient id="ht3"><stop offset="0" stop-color="#38BDF8" stop-opacity=".28"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></radialGradient></defs>
+  <circle class="halo-nafas" cx="130" cy="130" r="122" fill="url(#ht3)"/>
+  <circle cx="130" cy="130" r="118" fill="none" stroke="url(#ht1)" stroke-width="1" opacity=".18"/><circle cx="130" cy="130" r="96" fill="none" stroke="url(#ht1)" stroke-width="1" opacity=".22"/><circle cx="130" cy="130" r="74" fill="none" stroke="url(#ht2)" stroke-width="1" opacity=".3"/>
+  <g class="orbit o1"><circle cx="130" cy="130" r="118" fill="none" stroke="url(#ht1)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="210 532" opacity=".75" transform="rotate(-102 130 130)"/><circle cx="248" cy="130" r="8" fill="url(#ht2)"/></g>
+  <g class="orbit o2"><circle cx="130" cy="130" r="96" fill="none" stroke="url(#ht1)" stroke-width="2" stroke-linecap="round" stroke-dasharray="150 453" opacity=".7"/><circle cx="226" cy="130" r="5.5" fill="url(#ht1)"/></g>
+  <g class="orbit o3"><circle cx="130" cy="130" r="74" fill="none" stroke="url(#ht2)" stroke-width="2" stroke-linecap="round" stroke-dasharray="95 370" opacity=".85" transform="rotate(-73.5 130 130)"/><circle cx="204" cy="130" r="4" fill="url(#ht2)"/></g></svg>`;
 
 // Blok tanggal besar + jam real-time (WIB). Berhenti sendiri saat halaman berganti.
 const HARI_P = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -205,9 +211,9 @@ async function pasangProgramBeranda(w, app) {
     const d = await api('ringkasHibah');
     const total = p => Object.values(p.fase).reduce((a, b) => a + b, 0);
     k.innerHTML = `<div style="display:flex;align-items:baseline;gap:6px"><h2 style="flex:1">Hibah</h2><a class="tombol-mini" href="#/hibah">Buka</a></div>
-      ${d.per.filter(p => total(p)).map(p => { const s = d.skema.find(x => x.kode === p.kode), t = total(p); return `<div><div style="display:flex;justify-content:space-between" class="kecil"><b>${esc(s.kode)} ${esc(s.nama)}</b><span class="meta">${t} aktif</span></div>
+      ${d.per.filter(p => total(p)).map(p => { const s = d.skema.find(x => x.kode === p.kode), t = total(p); return `<div><div style="display:flex;justify-content:space-between" class="kecil"><b>${esc(s.nama)}</b><span class="meta">${t} aktif</span></div>
         <div class="bar-fase" title="${d.fase.map(([f, l]) => `${l}: ${p.fase[f]}`).join(' · ')}">${d.fase.map(([f, , wr]) => p.fase[f] ? `<span class="w-${wr}" style="width:${p.fase[f] / t * 100}%"></span>` : '').join('')}</div></div>`; }).join('') || '<p class="meta" style="margin:0">Belum ada usulan aktif.</p>'}
-      ${d.perluTindakan.length ? `<div><b class="kecil">Perlu tindakanmu (${d.perluTindakan.length})</b>${d.perluTindakan.slice(0, 5).map(x => `<a class="baris-agenda" href="#/usulan/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(x.skema)}</span><span class="baris-agenda-isi"><b>${esc(x.nama)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div>` : ''}`;
+      ${d.perluTindakan.length ? `<div><b class="kecil">Perlu tindakanmu (${d.perluTindakan.length})</b>${d.perluTindakan.slice(0, 5).map(x => `<a class="baris-agenda" href="#/usulan/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(singkatSkema(x.skema))}</span><span class="baris-agenda-isi"><b>${esc(x.nama)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div>` : ''}`;
   } catch (e) { k.remove(); }
 }
 
@@ -313,4 +319,19 @@ function panelLonceng(w) {
     ${l.item.length ? l.item.map(i => `<a class="baris-berkas" href="#/tiket/${encodeURIComponent(i.tiket)}"><span class="titik"></span><span class="potong" style="flex:1"><b style="font-weight:500">${esc(i.perihal)}</b><br><span class="meta">${esc(i.oleh)} · ${JENIS[i.jenis] || i.jenis} · ${esc(i.tiket)}</span></span></a>`).join('') : '<p class="redup" style="padding:16px 20px;margin:0">Tidak ada kabar baru.</p>'}</section>`;
   const b = $('#baca-semua', p);
   if (b) b.onclick = async () => { await api('tandaiDibaca', { semua: true }); p.innerHTML = ''; const t = $('.lonceng-titik', w); if (t) t.hidden = true; toast('Semua ditandai dibaca'); };
+}
+
+let kebW = null;
+['copm:agenda-segar', 'copm:kebutuhan-segar'].forEach(n => document.addEventListener(n, () => { if (kebW && document.body.contains(kebW)) kartuKebutuhan(kebW); }));
+// ---- v3.4: kebutuhan surat kegiatan yang belum diajukan (admin langsung tahu surat apa yang akan datang)
+async function kartuKebutuhan(w) {
+  const k = $('#kartu-keb', w); if (!k) return;
+  let d; try { d = await api('kebutuhanTertunda'); } catch (e) { return; }
+  const n = d.baris.reduce((a, x) => a + x.kebutuhan.filter(y => !y.tiket).length, 0);
+  k.hidden = !n; if (!n) return;
+  const { chipKebutuhan } = await import('../kalender.js');
+  k.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span class="kd w-magenta">[AGN]</span><h2 style="flex:1">Kebutuhan surat kegiatan</h2><b class="jumlah-penting">${n}</b></div>
+    <p class="meta" style="margin:6px 0 10px">Dicentang staf di agenda. Klik <b>+</b> untuk membuat pengajuannya (isian terisi otomatis).</p>
+    <div class="daftar-keb">${d.baris.slice(0, 8).map(a => `<div class="baris-keb"><a href="#/kegiatan/${encodeURIComponent(a.id)}" class="kecil"><b style="font-weight:500">${esc(a.judul)}</b></a><span class="meta">${esc(fTanggal(a.tanggal_mulai))} · ${esc(a.pic)}</span>${chipKebutuhan(a.id, a.kebutuhan)}</div>`).join('')}</div>
+    ${d.baris.length > 8 ? `<p class="meta" style="margin:8px 0 0">+${d.baris.length - 8} kegiatan lain di <a href="#/dana/kegiatan">Kegiatan</a></p>` : ''}`;
 }

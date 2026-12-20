@@ -20,14 +20,14 @@ function urai(teks) {
   return { arr, galat };
 }
 
-/** v2.3 (#2): staf → "Ingatkan admin" (WA ke admin COPM); admin → "Minta jatah via WA" ke petugas nomor IPB seperti sebelumnya. */
+/** v2.3 (#2): staf → "Ingatkan admin" (WA ke admin DPI HUB); admin → "Minta jatah via WA" ke petugas nomor IPB seperti sebelumnya. */
 function tombolWa(app, p) {
   if (!p) return '';
   const hari = fTanggal(hariIni(), true).split(',')[0], tanggal = fTanggal(hariIni(), true).split(', ')[1] || '';
   const isi = t => encodeURIComponent(String(t || '').replace('{hari}', hari).replace('{tanggal}', tanggal).replace('{nama}', app.nama || ''));
   if (app.admin) return p.wa_nomor_surat ? `<a class="tombol" target="_blank" rel="noopener" href="https://wa.me/${esc(p.wa_nomor_surat)}?text=${isi(p.wa_nomor_surat_teks)}">${ikon('wa')} Minta jatah via WA</a>` : '';
   const no = p.wa_admin_nomor || '6289603787344';
-  const teks = p.wa_admin_nomor_teks || 'Halo Admin COPM, mohon dibantu jatah nomor surat untuk {hari}, {tanggal}. Terima kasih. ({nama})';
+  const teks = p.wa_admin_nomor_teks || 'Halo Admin DPI HUB, mohon dibantu jatah nomor surat untuk {hari}, {tanggal}. Terima kasih. ({nama})';
   return `<a class="tombol" target="_blank" rel="noopener" href="https://wa.me/${esc(no)}?text=${isi(teks)}" title="Kirim pengingat ke admin lewat WhatsApp">${ikon('wa')} Ingatkan admin soal nomor surat</a>`;
 }
 

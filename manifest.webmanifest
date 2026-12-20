@@ -1,6 +1,6 @@
 {
-  "name": "COPM DPI IPB",
-  "short_name": "COPM",
+  "name": "DPI HUB IPB",
+  "short_name": "DPI HUB",
   "description": "Pengajuan surat dan desain Direktorat Pendidikan Internasional IPB University",
   "start_url": "./#/beranda",
   "scope": "./",

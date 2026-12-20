@@ -28,6 +28,7 @@ export const app = {
   fitur(k) { return !!(this.ref && this.ref.pengaturan && /^(ya|true|1)$/i.test(String(this.ref.pengaturan[k] || ''))); },
   segarkanRef: async () => {
     app.ref = await api('init'); await cache.simpan('ref', app.ref);
+    segarkanMenu();
     // sesi lokal ada tetapi server tidak mengenalinya lagi (mis. Pass Key kini wajib) → minta masuk ulang
     if (app.sesi && !app.ref.sesi && !demo()) document.dispatchEvent(new CustomEvent('copm:sesi-habis'));
     else if (app.sesi && app.ref.sesi && app.ref.sesi.peran !== app.sesi.peran) { app.sesi = { ...app.sesi, peran: app.ref.sesi.peran }; simpanSesi(app.sesi); }
@@ -39,7 +40,7 @@ const RUTE = {
   tiket: () => import('./hal/tiket.js'), arsip: () => import('./hal/arsip.js'), nomor: () => import('./hal/nomor.js'),
   direktori: () => import('./hal/direktori.js'), lainnya: () => import('./hal/lainnya.js'), pengguna: () => import('./hal/pengguna.js'),
   tim: () => import('./hal/tim.js'), dana: () => import('./hal/dana.js'), kegiatan: () => import('./hal/kegiatan.js'),
-  hibah: () => import('./hal/hibah.js'), usulan: () => import('./hal/usulan.js')
+  hibah: () => import('./hal/hibah.js'), usulan: () => import('./hal/usulan.js'), admin: () => import('./hal/admin.js')
 };
 const MENU = [['beranda', 'Beranda', 'rumah'], ['arsip', 'Arsip', 'arsip'], ['nomor', 'Nomor surat', 'nomor'], ['direktori', 'Direktori', 'orang'], ['lainnya', 'Lainnya', 'lain']];
 
@@ -53,13 +54,14 @@ function kerangka(aktif) {
   const tambahan = [['tim', 'Tim DPI', 'orang']];
   if (app.ref && app.ref.pengaturan && app.ref.pengaturan.modul_dana !== 'tidak' && app.izin('dana_ajukan')) tambahan.push(['dana', 'Kegiatan & Dana', 'kalender']);
   if (app.fitur('modul_program') && app.izin('hibah_lihat')) tambahan.push(['hibah', 'Hibah', 'piala']);
-  const daftar = cls => cls ? MENU : [...MENU.slice(0, 4), ...tambahan, MENU[4]];
-  const induk = { kegiatan: 'dana', usulan: 'hibah' };
+  if (app.admin) tambahan.push(['admin', 'Admin', 'gir']);
+  const daftar = cls => cls ? (app.admin ? [...MENU.slice(0, 4), ['admin', 'Admin', 'gir'], MENU[4]] : MENU) : [...MENU.slice(0, 4), ...tambahan, MENU[4]];
+  const induk = { kegiatan: 'dana', usulan: 'hibah', pengguna: 'admin' };
   const menu = (cls) => daftar(cls).map(([k, l, i]) => `<a href="#/${k}" title="${l}" ${aktif === k || induk[aktif] === k ? 'aria-current="page"' : ''}>${ikon(i, cls ? 20 : 18)}<span>${l}</span></a>`).join('');
-  return `${lingkunganUji ? '<div class="pita-uji" role="status">LINGKUNGAN UJI · data di sini terpisah dari COPM yang dipakai staf · <a href="?lingkungan=produksi#/beranda">Kembali ke produksi</a></div>' : ''}<div class="kerangka-app${sisiLipat() ? ' sisi-lipat' : ''}">
+  return `${lingkunganUji ? '<div class="pita-uji" role="status">LINGKUNGAN UJI · data di sini terpisah dari DPI HUB yang dipakai staf · <a href="?lingkungan=produksi#/beranda">Kembali ke produksi</a></div>' : ''}<div class="kerangka-app${sisiLipat() ? ' sisi-lipat' : ''}">
     <aside class="sisi" aria-label="Navigasi">
       <button type="button" class="tombol-lipat" data-lipat aria-label="${sisiLipat() ? 'Buka' : 'Lipat'} menu samping (Ctrl B)" aria-expanded="${!sisiLipat()}" title="Lipat / buka menu (Ctrl B)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="panah-lipat" d="M15 10l-2 2 2 2"/></svg></button>
-      <a class="merek" href="#/beranda"><img src="img/emblem.webp" alt="Emblem IPB" width="36" height="36"><span><b>COPM</b><span>Direktorat Pendidikan Internasional</span></span></a>
+      <a class="merek" href="#/beranda"><img src="img/emblem.webp" alt="Emblem IPB" width="36" height="36"><span><b>DPI HUB</b><span>Direktorat Pendidikan Internasional</span></span></a>
       <button type="button" class="tombol-cari-global" data-cari-global>${ikon('cari', 16)}<span>Cari semua</span><kbd>Ctrl K</kbd></button>
       <nav class="nav" aria-label="Menu utama">${menu()}</nav>
       <div class="pengguna-kartu"><a href="#/lainnya" class="ke-akun" title="Pengaturan akun"><span class="avatar">${esc(inisial(app.nama))}</span>
@@ -67,12 +69,24 @@ function kerangka(aktif) {
         <button class="tombol ikon hantu" type="button" data-tema aria-label="Ganti tema terang/gelap">${ikon(document.documentElement.dataset.tema === 'gelap' ? 'matahari' : 'bulan')}</button></div>
     </aside>
     <main class="utama" id="isi" tabindex="-1"><div class="wadah" id="halaman"></div>
-      <p class="kaki">COPM v${VERSI_WEB}${app.admin ? ` · <span id="ukur-ms"></span>` : ''}</p></main>
+      <p class="kaki">DPI HUB v${VERSI_WEB}${app.admin ? ` · <span id="ukur-ms"></span>` : ''}</p></main>
     <nav class="nav-bawah" aria-label="Menu utama (HP)">${menu(true)}</nav>
   </div>`;
 }
 
 let ruteAktif = null;
+// v3.4 (perbaikan bug): menu kiri & bawah dibangun ulang saat referensi/izin berubah (mis. sakelar modul, peran, naik versi),
+// tanpa perlu muat ulang atau bersihkan cache.
+function segarkanMenu() {
+  const k = document.querySelector('.kerangka-app'); if (!k || !app.sesi) return;
+  const sementara = document.createElement('div'); sementara.innerHTML = kerangka(ruteAktif);
+  const navBaru = sementara.querySelector('.nav'), bawahBaru = sementara.querySelector('.nav-bawah'), kartuBaru = sementara.querySelector('.pengguna-kartu .meta');
+  const nav = k.querySelector('.nav'), bawah = k.querySelector('.nav-bawah'), kartu = k.querySelector('.pengguna-kartu .meta');
+  if (nav && navBaru && nav.innerHTML !== navBaru.innerHTML) nav.innerHTML = navBaru.innerHTML;
+  if (bawah && bawahBaru && bawah.innerHTML !== bawahBaru.innerHTML) bawah.innerHTML = bawahBaru.innerHTML;
+  if (kartu && kartuBaru && kartu.innerHTML !== kartuBaru.innerHTML) kartu.innerHTML = kartuBaru.innerHTML;
+}
+document.addEventListener('copm:menu-segar', segarkanMenu);
 async function tampil() {
   const r = rute();
   const root = document.getElementById('app');
@@ -82,6 +96,8 @@ async function tampil() {
     root.innerHTML = '<div id="halaman"></div>';
     return m.render(document.getElementById('halaman'), app, []);
   }
+  // v3.4: admin bisa melihat halaman masuk tanpa keluar (#/masuk/pratinjau) untuk mengecek foto
+  if (r.nama === 'masuk' && r.param[0] === 'pratinjau') { const m = await RUTE.masuk(); ruteAktif = null; root.innerHTML = '<div id="halaman"></div>'; return m.render(document.getElementById('halaman'), app, ['pratinjau']); }
   if (r.nama === 'masuk') return pergi('beranda');
   if (ruteAktif !== r.nama || !document.getElementById('halaman')) {
     root.innerHTML = kerangka(r.nama);

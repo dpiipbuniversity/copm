@@ -7,7 +7,7 @@ const pilPeran = p => `<span class="pil ${p === 'admin' ? 'biru' : p === 'staf' 
 
 export async function render(w, app) {
   if (!app.admin) { w.innerHTML = '<div class="kartu pad"><h2>Khusus admin</h2><p><a href="#/beranda">← Beranda</a></p></div>'; return; }
-  w.innerHTML = `<div class="atas"><a href="#/lainnya" class="kecil">← Lainnya</a><h1 style="margin-right:auto">Pengguna</h1>
+  w.innerHTML = `<div class="atas"><a href="#/admin/akses" class="kecil">← Admin</a><h1 style="margin-right:auto">Pengguna</h1>
       <button class="tombol utama" id="btn-tambah">${ikon('tambah')} Tambah pengguna</button></div>
     <p class="redup kecil" style="margin:0">Nama panggilan dipakai untuk sapaan di Beranda dan kolom "Nama Pemakai" di sheet nomor surat (mis. Rafi, Mira). Nomor WA dipakai untuk kartu "Kabari pemohon".</p>
     <section class="kartu pad" id="keamanan" style="display:flex;flex-direction:column;gap:12px"><span class="kerangka" style="height:40px"></span></section>

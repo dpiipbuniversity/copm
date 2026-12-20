@@ -1,7 +1,7 @@
 // v3.3 — Detail usulan hibah: stepper 5 tahap, dokumen per tahap (tautan Drive / unggah langsung / Upload nanti, versi, verifikasi SC & HC),
 // aksi berikutnya sesuai status & akses, keputusan seleksi, kontrak, termin, luaran, pengembalian, catatan internal, linimasa.
 import { api, GalatApi, unggahObjek } from '../api.js';
-import { esc, ikon, $, $$, toast, modal, tampilkanGalat, fTanggal, fRp } from '../ui.js';
+import { esc, ikon, $, $$, toast, modal, tampilkanGalat, fTanggal, fRp, singkatSkema, kodeTampil } from '../ui.js';
 import { formUsulan, catatCair } from './hibah.js';
 
 const PIL_SC = { 'Sesuai': 'hijau', 'Menunggu': 'biru', 'Perlu revisi': 'kuning', 'Ditolak': 'merah', 'Upload nanti': 'abu' };
@@ -20,9 +20,9 @@ export async function render(w, app, [id]) {
   const u = d.usulan, s = d.skema || {}, b = d.bisa, ulang = () => render(w, app, [id]);
   const iFase = d.fase.findIndex(([f]) => f === u.fase), selesai = u.status === 'SELESAI';
   const termin = d.termin;
-  w.innerHTML = `<div class="atas"><a href="#/hibah/usulan/${esc(u.skema)}" class="kecil">← Hibah ${esc(s.kode || '')} ${esc(s.nama || '')}</a></div>
-    <div class="kepala-kasus"><div><h1 style="font-size:26px">${esc(u.pengusul_nama)}</h1><p style="margin:2px 0 0">${esc(u.judul)}</p><p class="meta" style="margin:2px 0 0">${esc(u.kode_tampil)}${u.pengusul_unit ? ' · ' + esc(u.pengusul_unit) : ''}${u.mitra_nama ? ' · ' + esc(s.label_mitra || 'Mitra') + ': ' + esc(u.mitra_nama) : ''}${u.mitra_institusi ? ', ' + esc(u.mitra_institusi) : ''}${u.mitra_negara ? ' (' + esc(u.mitra_negara) + ')' : ''}</p></div>
-      <div class="chip-baris"><span class="pil-skema">${esc(u.skema)}</span><span class="pil ${['DITOLAK', 'DIBATALKAN', 'GAGAL LUARAN'].includes(u.status) ? 'merah' : selesai ? 'hijau' : 'biru'}">${esc(u.status)}</span>
+  w.innerHTML = `<div class="atas"><a href="#/hibah/usulan/${esc(u.skema)}" class="kecil">← Hibah · ${esc(s.nama || '')}</a></div>
+    <div class="kepala-kasus"><div><h1 style="font-size:26px">${esc(u.pengusul_nama)}</h1><p style="margin:2px 0 0">${esc(u.judul)}</p><p class="meta" style="margin:2px 0 0">${esc(kodeTampil(u.kode_tampil))}${u.pengusul_unit ? ' · ' + esc(u.pengusul_unit) : ''}${u.mitra_nama ? ' · ' + esc(s.label_mitra || 'Mitra') + ': ' + esc(u.mitra_nama) : ''}${u.mitra_institusi ? ', ' + esc(u.mitra_institusi) : ''}${u.mitra_negara ? ' (' + esc(u.mitra_negara) + ')' : ''}</p></div>
+      <div class="chip-baris"><span class="pil-skema">${esc(singkatSkema(u.skema))}</span><span class="pil ${['DITOLAK', 'DIBATALKAN', 'GAGAL LUARAN'].includes(u.status) ? 'merah' : selesai ? 'hijau' : 'biru'}">${esc(u.status)}</span>
         ${u.menunggu ? `<span class="pil-menunggu ${mClass(u.menunggu)}">Menunggu: ${esc(u.menunggu)}</span>` : ''}<span class="meta${u.hari_di_tahap >= 7 ? ' lama' : ''}">${u.hari_di_tahap} hari di tahap ini</span></div></div>
     <ol class="stepper-fase lima">${d.fase.map(([f, l, wr], i) => `<li class="w-${wr} ${i < iFase || selesai ? 'lewat' : i === iFase ? 'kini' : ''}"><span class="titik-warna"></span>${esc(l)}</li>`).join('')}</ol>
     <div class="grid-kasus">
@@ -77,7 +77,7 @@ export async function render(w, app, [id]) {
   if (u.status === 'PENGEMBALIAN' && b.kelola) tombol('Catat pengembalian', () => pengembalian(d, ulang));
   if (u.menunggu === 'Pengusul') tombol('Salin pengingat untuk pengusul', () => {
     const kurang = d.checklist.filter(c => c.fase === (u.fase === 'seleksi' ? 'usulan' : u.fase) && c.wajib === 'ya' && !c.versi.some(v => v.terbaru === 'ya' && v.status_sc === 'Sesuai')).map(c => '• ' + c.nama);
-    navigator.clipboard.writeText(`Yth. ${u.pengusul_nama},\nmohon melengkapi ${s.nama || 'hibah'} (${u.kode_tampil}):\n${kurang.length ? kurang.join('\n') : '• ' + u.aksi}\nTerima kasih. — DPI IPB University`).then(() => toast('Pengingat tersalin.'));
+    navigator.clipboard.writeText(`Yth. ${u.pengusul_nama},\nmohon melengkapi ${s.nama || 'hibah'} (${kodeTampil(u.kode_tampil)}):\n${kurang.length ? kurang.join('\n') : '• ' + u.aksi}\nTerima kasih. — DPI IPB University`).then(() => toast('Pengingat tersalin.'));
   }, false);
   if (!ta.children.length) ta.innerHTML = '<span class="meta">Tidak ada aksi untuk aksesmu saat ini.</span>';
 

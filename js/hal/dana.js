@@ -1,7 +1,8 @@
 // v3.3 — Kegiatan & Dana: pengganti sheet "PENGAJUAN DANA KEGIATAN DPI" (kolom sama, tab per bulan) + daftar kegiatan.
 // Alur satu baris: Diajukan (siapa saja) → Ready (pengaju: lampiran lengkap) · Disetujui/Ditolak (admin/pimpinan) → Done (keuangan: sudah ditransfer/dipesan).
 import { api, GalatApi, unggahObjek } from '../api.js';
-import { esc, ikon, $, $$, toast, modal, tampilkanGalat, tundaRingan, fTanggal, hariIni, BULAN_P, fRp, konfirmasi } from '../ui.js';
+import { esc, ikon, $, $$, toast, modal, tampilkanGalat, tundaRingan, fTanggal, hariIni, BULAN_P, fRp, konfirmasi, daftarRka, chipRka, normalRka } from '../ui.js';
+import { centangKebutuhan, bacaCentang, lupakan as lupakanKalender } from '../kalender.js';
 
 const st = { tab: 'dana', bulan: '', q: '', status: '', persetujuan: '', pilih: new Set() };
 const namaBulan = b => b === 'semua' ? 'Semua bulan' : `${BULAN_P[Number(b.slice(5)) - 1]} ${b.slice(0, 4)}`;
@@ -47,7 +48,7 @@ async function tabDana(isi, app) {
           <button class="tombol utama" id="btn-ajukan">${ikon('tambah', 16)} Ajukan dana</button></div>
         <div class="gulir-x"><table class="tabel tabel-dana"><thead><tr><th><input type="checkbox" id="pilih-semua" aria-label="Pilih semua"></th><th>No</th><th>PIC</th><th>RKA</th><th>Nama kegiatan / keperluan</th><th>Kebutuhan</th><th class="angka-kol">Jml</th><th class="angka-kol">Harga</th><th>Dibutuhkan</th><th>Lampiran</th><th>Dokumen</th><th>Status</th><th>Approval</th></tr></thead>
           <tbody>${d.baris.map((x, i) => `<tr data-id="${esc(x.id)}" class="${st.pilih.has(x.id) ? 'dipilih' : ''}"><td><input type="checkbox" data-pilih="${esc(x.id)}" ${st.pilih.has(x.id) ? 'checked' : ''} aria-label="Pilih ${esc(x.keperluan)}"></td>
-            <td>${i + 1}</td><td>${esc(x.pic)}</td><td>${x.rka ? `<span class="lencana">${esc(x.rka)}</span>` : '—'}</td>
+            <td>${i + 1}</td><td>${esc(x.pic)}</td><td>${chipRka(app, x.rka)}</td>
             <td><b style="font-weight:500">${esc(x.keperluan)}</b>${x.kegiatan_id ? `<div><a class="kecil" href="#/kegiatan/${encodeURIComponent(x.kegiatan_id)}"><span class="kd w-magenta">[AGN]</span> ${esc(x.kegiatan_judul || x.kegiatan_id)}</a></div>` : ''}${st.bulan === 'semua' ? `<div class="meta">${esc(namaBulan(x.bulan))}</div>` : ''}</td>
             <td class="keb">${esc(x.kebutuhan)}</td><td class="angka-kol">${esc(x.jumlah)}</td><td class="angka-kol">${fRp(x.harga)}</td>
             <td style="white-space:nowrap">${/^\d{4}-\d{2}-\d{2}$/.test(x.tanggal_dibutuhkan) ? esc(fTanggal(x.tanggal_dibutuhkan)) : esc(x.tanggal_dibutuhkan)}</td><td>${esc(x.lampiran)}</td>
@@ -99,9 +100,17 @@ export async function formDana(app, x = {}, konteks = {}, selesai) {
   const bisaHapus = !baru && (app.admin || x.dibuat_oleh === app.nama);
   const v = await modal({ judul: baru ? 'Ajukan dana' : 'Rincian dana', isi: `<div class="form-agenda">
     ${!baru ? `<p class="meta" style="margin:0">${pilStatus(x.status)} ${pilSetuju(x.persetujuan)} · diajukan ${esc(x.dibuat_oleh)}${x.disetujui_oleh ? ' · ' + esc(x.persetujuan) + ' oleh ' + esc(x.disetujui_oleh) : ''}</p>` : ''}
-    <div class="isian-grup" data-kolom="kegiatan_id"><label for="d-keg">Kegiatan (opsional, dari Agenda)</label><select id="d-keg" class="isian"><option value="">— Tanpa kegiatan —</option>${kegiatan.map(k => `<option value="${esc(k.id)}" ${k.id === x.kegiatan_id ? 'selected' : ''}>${esc(k.tanggal_mulai)} · ${esc(k.judul)}</option>`).join('')}${x.kegiatan_id && !kegiatan.some(k => k.id === x.kegiatan_id) ? `<option value="${esc(x.kegiatan_id)}" selected>${esc(x.kegiatan_judul || x.kegiatan_id)}</option>` : ''}</select><span class="pesan-galat"></span></div>
+    <div class="isian-grup" data-kolom="kegiatan_id"><label for="d-keg">Kegiatan (opsional, dari Agenda)</label><select id="d-keg" class="isian"><option value="">— Tanpa kegiatan —</option>${kegiatan.map(k => `<option value="${esc(k.id)}" ${k.id === x.kegiatan_id ? 'selected' : ''}>${esc(k.tanggal_mulai)} · ${esc(k.judul)}</option>`).join('')}${x.kegiatan_id && !kegiatan.some(k => k.id === x.kegiatan_id) ? `<option value="${esc(x.kegiatan_id)}" selected>${esc(x.kegiatan_judul || x.kegiatan_id)}</option>` : ''}${baru || !x.kegiatan_id ? '<option value="_baru">+ Kegiatan baru (muncul di Agenda Beranda)</option>' : ''}</select><span class="pesan-galat"></span></div>
+    <div class="keg-baru" id="d-kegbaru" hidden><b class="kecil">Kegiatan baru</b>
+      <div class="isian-grup" data-kolom="kb_judul"><label for="kb-judul">Nama kegiatan</label><input id="kb-judul" class="isian" maxlength="120" placeholder="Kosong = sama dengan nama keperluan"><span class="pesan-galat"></span></div>
+      <div class="grid-2"><div class="isian-grup" data-kolom="kb_tanggal_mulai"><label for="kb-mulai">Tanggal kegiatan</label><input id="kb-mulai" type="date" class="isian"><span class="pesan-galat"></span></div>
+        <div class="isian-grup" data-kolom="kb_tanggal_selesai"><label for="kb-selesai">Sampai (opsional)</label><input id="kb-selesai" type="date" class="isian"><span class="pesan-galat"></span></div></div>
+      ${centangKebutuhan([], 'kb')}</div>
     <div class="grid-2"><div class="isian-grup"><label for="d-pic">PIC</label><input id="d-pic" class="isian" value="${esc(x.pic || (saya && saya.nama_panggilan) || '')}" list="d-pic-saran"><datalist id="d-pic-saran">${((app.ref && app.ref.pengguna) || []).map(u => `<option value="${esc(u.nama_panggilan || u.nama)}">`).join('')}</datalist></div>
-      <div class="isian-grup"><label for="d-rka">RKA</label><input id="d-rka" class="isian" value="${esc(x.rka || '')}" list="d-rka-saran" placeholder="Kode RKA"><datalist id="d-rka-saran">${(konteks.rka || []).map(r => `<option value="${esc(r)}">`).join('')}</datalist></div></div>
+    </div>
+    <fieldset class="isian-grup" style="border:0;padding:0;margin:0"><legend class="kecil" style="font-weight:500;margin-bottom:6px">Kode RKA</legend><div class="pilih-rka">
+      ${[...daftarRka(app), ...(x.rka && !daftarRka(app).some(r => r.kode === normalRka(app, x.rka)) ? [{ kode: x.rka }] : [])].map(r => `<label><input type="radio" name="d-rka" value="${esc(r.kode)}" ${normalRka(app, x.rka) === r.kode ? 'checked' : ''}>${chipRka(app, r.kode)}</label>`).join('')}
+      <label><input type="radio" name="d-rka" value="" ${!x.rka ? 'checked' : ''}><span class="chip-rka rka-abu">Tanpa RKA</span></label></div></fieldset>
     <div class="isian-grup" data-kolom="keperluan"><label for="d-kep">Nama kegiatan / keperluan</label><input id="d-kep" class="isian" value="${esc(x.keperluan || '')}" placeholder="Mis. Layanan Aplikasi VISA"><span class="pesan-galat"></span></div>
     <div class="isian-grup"><label for="d-keb">Kebutuhan (rincian)</label><textarea id="d-keb" class="isian" rows="3" placeholder="Mis. Proses VISA C22A (60 hari) – Academic Internship, 1 orang">${esc(x.kebutuhan || '')}</textarea></div>
     <div class="grid-2"><div class="isian-grup"><label for="d-jml">Jumlah</label><input id="d-jml" class="isian" inputmode="numeric" value="${esc(x.jumlah || '1')}"></div>
@@ -112,12 +121,14 @@ export async function formDana(app, x = {}, konteks = {}, selesai) {
     <div class="isian-grup" data-kolom="berkas"><label for="d-berkas">…atau unggah berkas ke Drive</label><input id="d-berkas" type="file" class="isian" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"><span class="pesan-galat"></span></div>
     <div class="isian-grup"><label for="d-cat">Catatan</label><input id="d-cat" class="isian" value="${esc(x.catatan || '')}"></div>
     <input type="hidden" id="d-bulan" value="${esc(x.bulan || '')}"></div>`,
+    saatBuka: dl => { const sel = $('#d-keg', dl), kb = $('#d-kegbaru', dl); const ganti = () => { kb.hidden = sel.value !== '_baru'; if (!kb.hidden && !$('#kb-mulai', dl).value) $('#kb-mulai', dl).focus(); }; sel.onchange = ganti; ganti(); },
     tombol: [...(!baru && x.status === 'Diajukan' && (x.dibuat_oleh === app.nama || app.admin) ? [{ label: 'Lampiran lengkap → Ready', periksa: async () => { try { await api('aturDana', { ids: [x.id], status: 'Ready' }); return 'ready'; } catch (e) { toast(e.message, { galat: true }); return false; } } }] : []),
       ...(bisaHapus ? [{ label: 'Hapus', gaya: 'bahaya', periksa: async () => { if (!(await konfirmasi('Hapus baris dana?', x.keperluan, 'Hapus', true))) return false; try { await api('hapusDana', { id: x.id }); return 'hapus'; } catch (e) { toast(e.message, { galat: true }); return false; } } }] : []),
       { label: 'Batal', nilai: null, gaya: 'hantu' }, { label: baru ? 'Ajukan' : 'Simpan', gaya: 'utama', periksa: async dl => {
         const berkas = $('#d-berkas', dl).files[0];
         try {
-          const r = await api('simpanDana', { id: x.id, versi: x.versi, bulan: $('#d-bulan', dl).value, kegiatan_id: $('#d-keg', dl).value, pic: $('#d-pic', dl).value, rka: $('#d-rka', dl).value,
+          const r = await api('simpanDana', { id: x.id, versi: x.versi, bulan: $('#d-bulan', dl).value, kegiatan_id: $('#d-keg', dl).value, pic: $('#d-pic', dl).value, rka: (dl.querySelector('input[name="d-rka"]:checked') || {}).value || '',
+            ...($('#d-keg', dl).value === '_baru' ? { kegiatan_id: '', kegiatan_baru: { judul: $('#kb-judul', dl).value, tanggal_mulai: $('#kb-mulai', dl).value, tanggal_selesai: $('#kb-selesai', dl).value, kebutuhan_surat: bacaCentang(dl, 'kb') } } : {}),
             keperluan: $('#d-kep', dl).value, kebutuhan: $('#d-keb', dl).value, jumlah: $('#d-jml', dl).value, harga: $('#d-harga', dl).value, tanggal_dibutuhkan: $('#d-tgl', dl).value,
             lampiran: $('#d-lamp', dl).value, dokumen: $('#d-dok', dl).value, catatan: $('#d-cat', dl).value });
           if (berkas) { const tb = dl.querySelectorAll('.aksi .tombol'); tb[tb.length - 1].textContent = 'Mengunggah…'; await unggahObjek({ tujuan: 'dana', objek: r.id }, berkas); }
@@ -127,6 +138,7 @@ export async function formDana(app, x = {}, konteks = {}, selesai) {
   if (v === 'hapus') toast('Baris dana dihapus.', { aksi: 'Urungkan', lama: 6000, saatAksi: async () => { await api('hapusDana', { id: x.id, pulihkan: true }); selesai && selesai(); } });
   else if (v === 'ready') toast('Ditandai Ready: lampiran lengkap.');
   else toast(v === 'reset' ? 'Tersimpan. Nilai berubah, jadi persetujuan perlu diulang.' : baru ? 'Pengajuan dana terkirim.' : 'Perubahan tersimpan.');
+  lupakanKalender();
   selesai && selesai();
 }
 
@@ -159,7 +171,7 @@ async function imporSheet(app, selesai) {
           if (iH < 0) throw new Error('Baris judul kolom tidak ditemukan (cari "Nama Kegiatan/Keperluan").');
           const h = rows[iH].map(String), peta = {};
           Object.entries(ALIAS).forEach(([k, re]) => { const i = h.findIndex(c => re.test(c.trim())); if (i >= 0) peta[k] = i; });
-          baris = rows.slice(iH + 1).map(r => Object.fromEntries(Object.entries(peta).map(([k, i]) => [k, r[i]]))).filter(r => String(r.keperluan || '').trim());
+          baris = rows.slice(iH + 1).map(r => Object.fromEntries(Object.entries(peta).map(([k, i]) => [k, r[i]]))).filter(r => String(r.keperluan || '').trim()).map(r => ({ ...r, rka: normalRka(app, r.rka) }));
           const p = await api('imporDana', { bulan: $('#i-bulan', dl).value, baris });
           $('#i-pratinjau', dl).innerHTML = `<span class="pil hijau">${p.baru} baru</span> <span class="pil abu">${p.sama} sudah ada</span> ${p.dibuang ? `<span class="pil kuning">${p.dibuang} dilewati (tanpa nama/harga)</span>` : ''}<br>Kolom dikenali: ${Object.keys(peta).join(', ')}`;
         } catch (e) { $('#i-pratinjau', dl).innerHTML = `<span class="pil merah">${esc(e.message)}</span>`; }
@@ -183,7 +195,7 @@ async function tabKegiatan(isi, app) {
       <div class="daftar-keg">${d.kegiatan.map(k => `<a class="baris-keg" href="#/kegiatan/${encodeURIComponent(k.id)}" style="${k.tanggal_mulai < kini && (k.tanggal_selesai || k.tanggal_mulai) < kini ? 'opacity:.6' : ''}">
         <span class="tgl"><b>${Number(k.tanggal_mulai.slice(8))}</b>${esc(BULAN_P[Number(k.tanggal_mulai.slice(5, 7)) - 1].slice(0, 3))}${k.jam_mulai ? ' · ' + esc(k.jam_mulai) : ''}</span>
         <span style="min-width:0"><b style="font-weight:500">${esc(k.judul)}</b><span class="meta" style="display:block">${esc([k.lokasi, k.pic].filter(Boolean).join(' · ') || 'Tanpa tempat/PIC')}</span></span>
-        <span class="lencana-baris">${k.dana.n ? `<span class="lencana">${ikon('koin', 12)} ${fRp(k.dana.total)}${k.dana.setuju < k.dana.n ? ` · ${k.dana.n - k.dana.setuju} menunggu` : ''}</span>` : ''}${k.keperluan.n ? `<span class="lencana">Keperluan ${k.keperluan.siap}/${k.keperluan.n} siap</span>` : ''}${k.surat ? `<span class="lencana"><span class="kd w-biru">SRT</span> ${k.surat}</span>` : ''}</span></a>`).join('')
+        <span class="lencana-baris">${k.kebutuhan.length ? `<span class="chip-keb ${k.kebutuhan.every(x => x.tiket) ? 'sudah' : 'perlu'}" title="${esc(k.kebutuhan.map(x => (x.tiket ? '✓ ' : '• ') + x.nama).join(', '))}">Surat ${k.kebutuhan.filter(x => x.tiket).length}/${k.kebutuhan.length}</span>` : ''}${k.dana.n ? `<span class="lencana">${ikon('koin', 12)} ${fRp(k.dana.total)}${k.dana.setuju < k.dana.n ? ` · ${k.dana.n - k.dana.setuju} menunggu` : ''}</span>` : ''}${k.keperluan.n && app.fitur('fitur_keperluan') ? `<span class="lencana">Keperluan ${k.keperluan.siap}/${k.keperluan.n} siap</span>` : ''}${k.surat ? `<span class="lencana"><span class="kd w-biru">SRT</span> ${k.surat}</span>` : ''}</span></a>`).join('')
         || '<p class="meta" style="padding:20px;margin:0">Belum ada kegiatan bulan ini. Klik <b>Kegiatan</b> untuk membuat.</p>'}</div></section>`;
     $('#keg-baru', isi).onclick = () => formAgenda(app, { tanggal_mulai: kini }, r => { if (r && r.id) location.hash = '#/kegiatan/' + r.id; else muat(); });
   };

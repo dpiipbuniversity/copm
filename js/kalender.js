@@ -19,6 +19,18 @@ const hariPertama = bulan => { const [y, m] = bulan.split('-').map(Number); retu
 export function tambahHari(tgl, n) { const [y, m, d] = tgl.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return tglTeks(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); }
 const hariDari = tgl => { const [y, m, d] = tgl.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 export const kode = k => `<span class="kd w-${JENIS_ITEM[k].warna}">[${k}]</span>`;
+/** v3.4: chip kebutuhan surat kegiatan. ✓ = sudah ada pengajuannya (klik → tiket); belum = klik → Ajukan surat terisi otomatis & tertaut. */
+export const KEBUTUHAN_SURAT = ['Undangan', 'Surat tugas', 'Surat izin'];
+export function chipKebutuhan(agendaId, daftar = [], kecil = false) {
+  if (!daftar.length) return '';
+  return `<span class="keb-surat${kecil ? ' kecil' : ''}">${daftar.map(k => k.tiket
+    ? `<a class="chip-keb sudah" href="#/tiket/${encodeURIComponent(k.tiket)}" title="${esc(k.nama)} sudah diajukan (${esc(k.tiket)} · ${esc(k.status)})">✓ ${esc(k.nama)}</a>`
+    : `<a class="chip-keb perlu" href="#/ajukan/surat/kegiatan/${encodeURIComponent(agendaId)}/kebutuhan/${encodeURIComponent(k.nama)}" title="Belum diajukan. Klik untuk mengajukan ${esc(k.nama.toLowerCase())} (isian terisi otomatis)">+ ${esc(k.nama)}</a>`).join('')}</span>`;
+}
+export const centangKebutuhan = (dipilih = [], awalan = 'kb') => `<fieldset class="isian-grup kebutuhan-pilih"><legend>Kebutuhan surat (opsional)</legend><div class="chip-baris">${KEBUTUHAN_SURAT.map((k, i) =>
+  `<label class="cek-chip"><input type="checkbox" name="${awalan}-keb" value="${esc(k)}" ${dipilih.includes(k) ? 'checked' : ''}><span>${esc(k)}</span></label>`).join('')}</div>
+  <span class="meta">Admin langsung melihat kebutuhan ini di Beranda. Tombolnya membuka form Ajukan surat yang sudah terisi.</span></fieldset>`;
+export const bacaCentang = (wadah, awalan = 'kb') => [...wadah.querySelectorAll(`input[name="${awalan}-keb"]:checked`)].map(i => i.value);
 export const bola = (baru, judul = 'Belum kamu buka') => baru ? `<span class="titik-baru" title="${judul}" aria-label="${judul}"></span>` : '';
 
 /** Normalisasi dua sumber → item kalender. */
@@ -55,7 +67,7 @@ export function kartuHari() {
     <button type="button" class="tombol-mini" id="agenda-tambah" style="margin-left:auto">${ikon('tambah', 14)} Agenda</button></div>
     <div class="pita-minggu" id="pita-minggu"></div>
     <div class="gulir-x"><table class="tabel tabel-hari"><thead><tr><th>Jam</th><th>Agenda</th><th class="kol-pemohon">Tempat</th><th class="kol-pemohon">PIC</th></tr></thead><tbody id="baris-hari"><tr><td colspan="4"><div class="kerangka" style="height:40px"></div></td></tr></tbody></table></div>
-    <p class="meta" style="margin:0;padding:8px 20px 12px">Semua staf bisa menambah dan mengubah agenda. Sambungan ke Google Calendar disiapkan untuk rilis berikutnya.</p></section>`;
+    <p class="meta" style="margin:0;padding:8px 20px 12px">Semua staf bisa menambah dan mengubah agenda. Centang kebutuhan surat (undangan, surat tugas, surat izin) di agenda agar admin langsung tahu.</p></section>`;
 }
 export function pasangHari(w, app, saatBerubah) {
   const st = { tgl: hariIni() };
@@ -75,12 +87,12 @@ export function pasangHari(w, app, saatBerubah) {
     const hari = ag.filter(i => i.mulai <= st.tgl && i.selesai >= st.tgl).sort(urutJam);
     const tenggat = items.filter(i => i.kode !== 'AGN' && i.mulai === st.tgl);
     $('#baris-hari', w).innerHTML = (hari.length ? hari.map(i => `<tr data-agenda="${esc(i.id)}"><td class="jam-kol">${esc(i.jam || 'Sepanjang hari')}</td>
-        <td>${bola(i.baru)}${kode('AGN')} <b style="font-weight:500">${esc(i.judul)}</b>${i.asli.dana_n ? ` <span class="lencana">${ikon('koin', 12)} ${i.asli.dana_n} dana</span>` : ''}${i.mulai !== i.selesai ? `<div class="meta">${esc(fTanggal(i.mulai))} – ${esc(fTanggal(i.selesai))}</div>` : ''}<div class="meta kol-pemohon-kecil">${esc([i.asli.lokasi, i.asli.pic].filter(Boolean).join(' · '))}</div></td>
+        <td>${bola(i.baru)}${kode('AGN')} <b style="font-weight:500">${esc(i.judul)}</b>${i.asli.dana_n ? ` <span class="lencana">${ikon('koin', 12)} ${i.asli.dana_n} dana</span>` : ''}${chipKebutuhan(i.id, i.asli.kebutuhan, true)}${i.mulai !== i.selesai ? `<div class="meta">${esc(fTanggal(i.mulai))} – ${esc(fTanggal(i.selesai))}</div>` : ''}<div class="meta kol-pemohon-kecil">${esc([i.asli.lokasi, i.asli.pic].filter(Boolean).join(' · '))}</div></td>
         <td class="kol-pemohon">${esc(i.asli.lokasi || '—')}</td><td class="kol-pemohon">${esc(i.asli.pic || i.asli.dibuat_oleh || '—')}</td></tr>`).join('')
       : `<tr><td colspan="4" class="kosong-hari meta">Tidak ada agenda pada ${esc(HARI_P[hariDari(st.tgl)])}, ${esc(fTanggal(st.tgl))}. <button type="button" class="tombol-mini" data-tambah-hari>${ikon('tambah', 12)} Tambah</button></td></tr>`)
       + (tenggat.length ? `<tr><td class="jam-kol">Tenggat</td><td colspan="3">${tenggat.map(i => `<a href="#/tiket/${encodeURIComponent(i.id)}" class="lencana" style="margin:2px 4px 2px 0">${bola(i.baru)}${kode(i.kode)} ${esc(i.judul.slice(0, 60))}</a>`).join('')}</td></tr>` : '');
     $$('#pita-minggu [data-tgl]', w).forEach(b => b.onclick = () => { st.tgl = b.dataset.tgl; segar(false); });
-    $$('#baris-hari tr[data-agenda]', w).forEach(tr => tr.onclick = e => { if (e.target.closest('a')) return; const it = items.find(x => x.id === tr.dataset.agenda); popover(tr.querySelector('b'), it, app, ubahan); });
+    $$('#baris-hari tr[data-agenda]', w).forEach(tr => tr.onclick = e => { if (e.target.closest('a,button')) return; const it = items.find(x => x.id === tr.dataset.agenda); popover(tr.querySelector('b'), it, app, ubahan); });
     const th = $('[data-tambah-hari]', w); if (th) th.onclick = () => formAgenda(app, { tanggal_mulai: st.tgl }, ubahan);
   };
   const ubahan = () => { lupakan(); segar(true); saatBerubah && saatBerubah(); };
@@ -154,9 +166,9 @@ function popover(jangkar, it, app, ubahan) {
     ? `<div class="pop-kepala">${kode(it.kode)}<b>Tenggat ${it.kode === 'DSN' ? 'desain' : 'surat'}</b></div><p class="pop-judul">${esc(it.judul)}</p>
        <p class="meta">${esc(rentang)} · ${esc(a.status)}${a.prioritas ? ' · ' + esc(a.prioritas) : ''}${a.pemohon ? ' · ' + esc(a.pemohon) : ''}</p><div class="pop-aksi"><a class="tombol-mini" href="#/tiket/${encodeURIComponent(a.tiket)}">Buka tiket</a></div>`
     : `<div class="pop-kepala">${kode('AGN')}<b>Agenda</b></div><p class="pop-judul">${esc(a.judul)}</p>
-       <p class="meta">${esc(rentang)}${it.jam ? ' · ' + esc(it.jam) : ''}</p>${a.lokasi ? `<p class="meta">Tempat: ${esc(a.lokasi)}</p>` : ''}${a.pic ? `<p class="meta">PIC: ${esc(a.pic)}</p>` : ''}${a.catatan ? `<p class="pop-catatan">${esc(a.catatan)}</p>` : ''}
+       <p class="meta">${esc(rentang)}${it.jam ? ' · ' + esc(it.jam) : ''}</p>${a.lokasi ? `<p class="meta">Tempat: ${esc(a.lokasi)}</p>` : ''}${a.pic ? `<p class="meta">PIC: ${esc(a.pic)}</p>` : ''}${a.catatan ? `<p class="pop-catatan">${esc(a.catatan)}</p>` : ''}${(a.kebutuhan || []).length ? `<p class="meta" style="margin:6px 0 2px">Kebutuhan surat</p>${chipKebutuhan(a.id, a.kebutuhan)}` : ''}
        ${a.tiket_id ? `<p class="meta">Terkait <a href="#/tiket/${encodeURIComponent(a.tiket_id)}">${esc(a.tiket_id)}</a></p>` : ''}<p class="meta">Oleh ${esc(a.diubah_oleh || a.dibuat_oleh)}</p>
-       <div class="pop-aksi">${modDana ? `<a class="tombol-mini" href="#/kegiatan/${encodeURIComponent(a.id)}">${ikon('koin', 12)} Dana, keperluan & surat${a.dana_n ? ' (' + a.dana_n + ')' : ''}</a>` : ''}<button type="button" class="tombol-mini" data-p="ubah">Ubah</button><button type="button" class="tombol-mini batal" data-p="hapus">Hapus</button></div>`;
+       <div class="pop-aksi">${modDana ? `<a class="tombol-mini" href="#/kegiatan/${encodeURIComponent(a.id)}">${ikon('koin', 12)} Dana & surat${a.dana_n ? ' (' + a.dana_n + ')' : ''}</a>` : ''}<button type="button" class="tombol-mini" data-p="ubah">Ubah</button><button type="button" class="tombol-mini batal" data-p="hapus">Hapus</button></div>`;
   document.body.appendChild(p); popAktif = p;
   const r = jangkar.getBoundingClientRect(), lebar = Math.min(320, innerWidth - 24);
   p.style.width = lebar + 'px';
@@ -190,16 +202,17 @@ export function formAgenda(app, a = {}, ubahan) {
     <div class="grid-2"><div class="isian-grup"><label for="ag-lokasi">Tempat</label><input id="ag-lokasi" class="isian" maxlength="160" value="${esc(a.lokasi || '')}" placeholder="Mis. Ruang Rapat DPI / Zoom"></div>
       <div class="isian-grup"><label for="ag-pic">PIC</label><input id="ag-pic" class="isian" maxlength="120" value="${esc(baru ? ((saya && saya.nama_panggilan) || '') : (a.pic || ''))}" placeholder="Nama penanggung jawab" list="ag-pic-saran"><datalist id="ag-pic-saran">${((app.ref && app.ref.pengguna) || []).map(u => `<option value="${esc(u.nama_panggilan || u.nama)}">`).join('')}</datalist></div></div>
     <div class="isian-grup"><label for="ag-cat">Catatan</label><textarea id="ag-cat" class="isian" rows="3" maxlength="1000" placeholder="Rincian singkat: susunan acara, peserta, dsb.">${esc(a.catatan || '')}</textarea></div>
+    ${centangKebutuhan(a.kebutuhan_surat ? String(a.kebutuhan_surat).split(',') : [], 'ag')}
     <div class="isian-grup" data-kolom="tiket_id"><label for="ag-tiket">Terkait tiket (opsional)</label><input id="ag-tiket" class="isian" value="${esc(a.tiket_id || '')}" placeholder="SRT-… / DSN-…"><span class="pesan-galat"></span></div>
-    ${baru ? '<p class="meta" style="margin:0">Setelah tersimpan, buka agenda untuk menambah pengajuan dana, keperluan, dan surat terkait.</p>' : `<p class="meta" style="margin:0">Dibuat ${esc(a.dibuat_oleh)}${a.diubah_oleh ? ` · terakhir diubah ${esc(a.diubah_oleh)}` : ''}</p>`}</div>`,
+    ${baru ? '<p class="meta" style="margin:0">Setelah tersimpan, buka agenda untuk menambah pengajuan dana dan surat terkait.</p>' : `<p class="meta" style="margin:0">Dibuat ${esc(a.dibuat_oleh)}${a.diubah_oleh ? ` · terakhir diubah ${esc(a.diubah_oleh)}` : ''}</p>`}</div>`,
     tombol: [{ label: 'Batal', nilai: null, gaya: 'hantu' }, { label: baru ? 'Simpan agenda' : 'Simpan perubahan', gaya: 'utama', periksa: async dl => {
       const s = tombolSibuk(dl.querySelectorAll('.aksi .tombol')[1], 'Menyimpan…');
       const d = { id: a.id, versi: a.versi, judul: $('#ag-judul', dl).value, tanggal_mulai: $('#ag-mulai', dl).value, tanggal_selesai: $('#ag-selesai', dl).value,
         jam_mulai: $('#ag-jm', dl).value, jam_selesai: $('#ag-js', dl).value, lokasi: $('#ag-lokasi', dl).value, pic: $('#ag-pic', dl).value, catatan: $('#ag-cat', dl).value,
-        warna: a.warna || 'biru', tiket_id: $('#ag-tiket', dl).value };
+        warna: a.warna || 'biru', tiket_id: $('#ag-tiket', dl).value, kebutuhan_surat: bacaCentang(dl, 'ag') };
       try { return await api('simpanAgenda', d); }
       catch (e) { s.gagal(); if (e instanceof GalatApi && e.kolom && !e.kolom._konflik) tampilkanGalat(dl, e.kolom, e.message); else toast(e.message, { galat: true }); return false; } } }] })
-    .then(v => { if (v) { toast(baru ? 'Agenda tersimpan.' : 'Perubahan tersimpan.'); lupakan(); ubahan && ubahan(v); } return v; });
+    .then(v => { if (v) { toast(baru ? 'Agenda tersimpan.' : 'Perubahan tersimpan.'); lupakan(); ubahan && ubahan(v); document.dispatchEvent(new CustomEvent('copm:kebutuhan-segar')); } return v; });
 }
 
 // segarkan saat tab kembali aktif (lebih dari 60 dtk sejak dimuat)

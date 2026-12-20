@@ -1,7 +1,7 @@
 // v3.3 — Hibah EQUITY: Usulan (papan 5 tahap ⇄ tabel) · SK Rektor · Pencairan (termin) · Konfigurasi.
 // SK & pencairan kini bagian dari alur Hibah (sub-tab), bukan menu terpisah.
 import { api, GalatApi } from '../api.js';
-import { esc, ikon, $, $$, toast, modal, tampilkanGalat, salin, tundaRingan, fRp, konfirmasi, fTanggal } from '../ui.js';
+import { esc, ikon, $, $$, toast, modal, tampilkanGalat, salin, tundaRingan, fRp, konfirmasi, fTanggal, singkatSkema, kodeTampil } from '../ui.js';
 
 const MENUNGGU = ['saya', 'Pengusul', 'DPI', 'Tim seleksi', 'Pimpinan', 'Keuangan'];
 const st = { tab: 'usulan', skema: '', tampil: 'papan', menunggu: '', q: '', pilih: new Set() };
@@ -27,11 +27,11 @@ async function usulan(isi, app) {
   isi.innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">
     <div class="grid-skema">${r.skema.map(s => { const p = r.per.find(x => x.kode === s.kode) || {}; const aktif = Object.values(p.fase || {}).reduce((a, b) => a + b, 0);
       return `<button type="button" class="kartu pad kartu-skema chip-skema w-${esc(s.warna)}" data-skema="${esc(s.kode)}" aria-selected="${s.kode === st.skema}" style="text-align:left;cursor:pointer;font:inherit;color:inherit">
-        <span style="display:flex;justify-content:space-between;gap:8px"><b>${esc(s.kode)} · ${esc(s.nama)}</b><span class="meta">${aktif} aktif</span></span>
+        <span style="display:flex;justify-content:space-between;gap:8px"><b>${esc(s.nama)}</b><span class="meta">${aktif} aktif</span></span>
         <span class="meta">${p.penerima || 0}${p.kuota ? '/' + p.kuota : ''} penerima · ${fRp(p.terpakai || 0)}${p.anggaran ? ' dari ' + fRp(p.anggaran) : ''}</span>
         ${p.anggaran ? `<span class="serap" title="Terpakai dari anggaran"><span style="width:${Math.min(100, (p.terpakai || 0) / p.anggaran * 100)}%"></span></span>` : ''}
         <span class="meta">Cair ${fRp(p.cair || 0)}</span></button>`; }).join('')}</div>
-    ${r.perluTindakan.length ? `<section class="kartu pad"><b>Perlu tindakanmu (${r.perluTindakan.length})</b><div class="agenda-7" style="margin-top:6px">${r.perluTindakan.map(x => `<a class="baris-agenda" href="#/usulan/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(x.skema)}</span><span class="baris-agenda-isi"><b>${esc(x.nama)} · ${esc(x.judul)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div></section>` : ''}
+    ${r.perluTindakan.length ? `<section class="kartu pad"><b>Perlu tindakanmu (${r.perluTindakan.length})</b><div class="agenda-7" style="margin-top:6px">${r.perluTindakan.map(x => `<a class="baris-agenda" href="#/usulan/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(singkatSkema(x.skema))}</span><span class="baris-agenda-isi"><b>${esc(x.nama)} · ${esc(x.judul)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div></section>` : ''}
     <section class="kartu" style="overflow:hidden">
       <div class="kartu-kepala" style="flex-wrap:wrap;gap:8px">
         <div class="chip-baris" id="filter-menunggu"><button class="chip" aria-pressed="${!st.menunggu}" data-m="">Semua</button>${MENUNGGU.map(m => `<button class="chip" aria-pressed="${st.menunggu === m}" data-m="${m}">${m === 'saya' ? 'Menunggu saya' : 'Menunggu: ' + m}</button>`).join('')}</div>
@@ -57,7 +57,7 @@ async function usulan(isi, app) {
     $$('[data-massal]', b).forEach(x => x.onclick = () => {
       const pilih = data.baris.filter(k => st.pilih.has(k.id));
       if (x.dataset.massal === 'batal') { st.pilih.clear(); return gambar(); }
-      if (x.dataset.massal === 'salin') return salin(pilih.map(k => `• ${k.nama} (${k.kode_tampil}): ${k.aksi || k.status}`).join('\n'), `${pilih.length} pengingat tersalin`, x);
+      if (x.dataset.massal === 'salin') return salin(pilih.map(k => `• ${k.nama} (${kodeTampil(k.kode_tampil)}): ${k.aksi || k.status}`).join('\n'), `${pilih.length} pengingat tersalin`, x);
       sessionStorage.setItem('copm_sk_pilih', JSON.stringify([...st.pilih])); location.hash = '#/hibah/sk';
     });
   };
@@ -70,7 +70,7 @@ async function usulan(isi, app) {
 }
 function kartu(k) {
   return `<a class="kartu-kasus" href="#/usulan/${encodeURIComponent(k.id)}">
-    <span class="kk-atas"><b>${esc(k.nama)}</b><span class="pil-skema">${esc(k.skema)}</span></span>
+    <span class="kk-atas"><b>${esc(k.nama)}</b><span class="pil-skema">${esc(singkatSkema(k.skema))}</span></span>
     <span class="meta" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(k.judul)}</span>
     <span class="meta">${esc([k.mitra, k.negara].filter(Boolean).join(' · ') || k.unit || '')}</span>
     <span class="kk-bawah"><span class="meta">${fRp(k.nominal_acc || k.nominal_usulan)}</span><span class="meta">dok ${k.dok_beres}/${k.dok_total}</span></span>
@@ -87,7 +87,7 @@ function tabel(baris) {
   if (!baris.length) return '<p class="meta" style="padding:20px">Tidak ada usulan yang cocok.</p>';
   return `<div class="gulir-x"><table class="tabel tabel-kasus"><thead><tr><th style="width:36px"><input type="checkbox" id="pilih-semua" aria-label="Pilih semua"></th><th>Kode</th><th>Pengusul</th><th>Judul / mitra</th><th>Status</th><th>Menunggu</th><th>Dok</th><th>Nominal</th><th>Termin</th><th>Hari</th></tr></thead><tbody>
     ${baris.map(k => `<tr><td><input type="checkbox" data-pilih="${esc(k.id)}" ${st.pilih.has(k.id) ? 'checked' : ''} aria-label="Pilih ${esc(k.nama)}"></td>
-      <td class="meta" style="white-space:nowrap">${esc(k.kode_tampil)}</td><td><a class="perihal" href="#/usulan/${encodeURIComponent(k.id)}">${esc(k.nama)}</a><div class="meta">${esc(k.unit || k.pengusul_id || '')}</div></td>
+      <td class="meta" style="white-space:nowrap">${esc(kodeTampil(k.kode_tampil))}</td><td><a class="perihal" href="#/usulan/${encodeURIComponent(k.id)}">${esc(k.nama)}</a><div class="meta">${esc(k.unit || k.pengusul_id || '')}</div></td>
       <td>${esc(k.judul)}<div class="meta">${esc([k.mitra, k.institusi, k.negara].filter(Boolean).join(' · '))}</div></td><td><span class="pil abu">${esc(k.status)}</span></td>
       <td>${k.menunggu ? `<span class="pil-menunggu ${mClass(k.menunggu)}">${esc(k.menunggu)}</span>` : ''}</td><td class="meta">${k.dok_beres}/${k.dok_total}</td>
       <td style="white-space:nowrap">${fRp(k.nominal_acc || k.nominal_usulan)}</td><td class="meta" style="white-space:nowrap">${k.termin.map(t => `${t.persen}% ${t.status || '–'}`).join(' · ') || '—'}</td><td class="meta${k.hari_di_tahap >= 7 ? ' lama' : ''}">${k.hari_di_tahap}</td></tr>`).join('')}</tbody></table></div>`;
@@ -99,7 +99,7 @@ export async function formUsulan(app, u = {}, selesai) {
   const s0 = skema.find(s => s.kode === u.skema) || skema[0] || {};
   const label = s => ({ p: s.label_pengusul || 'Pengusul', m: s.label_mitra || 'Mitra' });
   const v = await modal({ judul: u.id ? 'Ubah usulan' : 'Usulan baru', isi: `<div class="form-agenda">
-    <div class="isian-grup" data-kolom="skema"><label for="u-skema">Skema</label><select id="u-skema" class="isian" ${u.id ? 'disabled' : ''}>${skema.map(s => `<option value="${esc(s.kode)}" ${s.kode === s0.kode ? 'selected' : ''}>${esc(s.kode)} · ${esc(s.nama)}</option>`).join('')}</select><span class="pesan-galat"></span></div>
+    <div class="isian-grup" data-kolom="skema"><label for="u-skema">Skema</label><select id="u-skema" class="isian" ${u.id ? 'disabled' : ''}>${skema.map(s => `<option value="${esc(s.kode)}" ${s.kode === s0.kode ? 'selected' : ''}>${esc(s.nama)}</option>`).join('')}</select><span class="pesan-galat"></span></div>
     <p class="meta" id="u-aturan" style="margin:0"></p>
     <div class="isian-grup" data-kolom="judul"><label for="u-judul">Judul usulan (riset / program / summer course)</label><input id="u-judul" class="isian" value="${esc(u.judul || '')}"><span class="pesan-galat"></span></div>
     <div class="isian-grup" data-kolom="pengusul_nama"><label for="u-nama" id="u-lbl-p">${esc(label(s0).p)}</label><input id="u-nama" class="isian" value="${esc(u.pengusul_nama || u.nama || '')}"><span class="pesan-galat"></span></div>
@@ -130,9 +130,9 @@ async function tabSK(isi, app, ulang) {
   isi.innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">
     <p class="meta" style="margin:0">Usulan yang lolos seleksi dikumpulkan dalam SK Rektor per skema. Pita tahap: Draft → Paraf → Disposisi → TTD (menunggu pimpinan) → Final (nomor & tanggal SK). Kontrak dibuat setelah SK Final dan tidak boleh bertanggal sebelum SK.</p>
     ${kelola ? `<section class="kartu pad"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Lolos seleksi, belum masuk SK <span class="meta">(${d.siap.length})</span></h2><button class="tombol utama" id="sk-baru" ${d.siap.length ? '' : 'disabled'}>${ikon('tambah')} SK dari pilihan</button></div>
-      ${d.siap.length ? `<div class="daftar-pilih">${d.siap.map(k => `<label><input type="checkbox" value="${esc(k.id)}" data-skema="${esc(k.skema)}" ${pilihAwal.includes(k.id) ? 'checked' : ''}> <span class="pil-skema">${esc(k.skema)}</span> <b>${esc(k.nama)}</b> <span class="meta">${esc(k.judul)} · ${fRp(k.nominal_acc)}</span></label>`).join('')}</div>` : '<p class="meta">Belum ada usulan lolos yang menunggu SK.</p>'}</section>` : ''}
+      ${d.siap.length ? `<div class="daftar-pilih">${d.siap.map(k => `<label><input type="checkbox" value="${esc(k.id)}" data-skema="${esc(k.skema)}" ${pilihAwal.includes(k.id) ? 'checked' : ''}> <span class="pil-skema">${esc(singkatSkema(k.skema))}</span> <b>${esc(k.nama)}</b> <span class="meta">${esc(k.judul)} · ${fRp(k.nominal_acc)}</span></label>`).join('')}</div>` : '<p class="meta">Belum ada usulan lolos yang menunggu SK.</p>'}</section>` : ''}
     ${d.sk.map(s => { const i = d.tahap.indexOf(s.tahap); return `<section class="kartu pad kartu-sk"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2>${esc(s.judul)}</h2>
-        <p class="meta" style="margin:2px 0 0">Skema ${esc(s.skema)}${s.gelombang ? ' · ' + esc(s.gelombang) : ''} · ${s.penerima.length} penerima · total ${fRp(s.penerima.reduce((a, k) => a + Number(k.nominal_acc || 0), 0))}${s.nomor ? ` · No. <b>${esc(s.nomor)}</b> (${esc(fTanggal(s.tanggal))})` : ''}</p></div>
+        <p class="meta" style="margin:2px 0 0">Skema ${esc(singkatSkema(s.skema))}${s.gelombang ? ' · ' + esc(s.gelombang) : ''} · ${s.penerima.length} penerima · total ${fRp(s.penerima.reduce((a, k) => a + Number(k.nominal_acc || 0), 0))}${s.nomor ? ` · No. <b>${esc(s.nomor)}</b> (${esc(fTanggal(s.tanggal))})` : ''}</p></div>
         ${kelola && s.tahap !== 'Final' ? `<button class="tombol" data-maju="${esc(s.id)}" data-ke="${esc(d.tahap[i + 1])}">Ke ${esc(d.tahap[i + 1])} →</button>` : ''}</div>
       <ol class="pita-tahap">${d.tahap.map((t, j) => `<li class="${j < i || s.tahap === 'Final' ? 'lewat' : j === i ? 'kini' : ''}">${esc(t)}</li>`).join('')}</ol>
       <details><summary class="kecil">Penerima</summary><ul class="daftar-penerima">${s.penerima.map(k => `<li><a href="#/usulan/${encodeURIComponent(k.id)}">${esc(k.nama)}</a> <span class="meta">${esc(k.judul)} · ${fRp(k.nominal_acc)} · ${esc(k.status)}</span>
@@ -167,13 +167,13 @@ async function tabCair(isi, app, ulang) {
   isi.innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">
     <p class="meta" style="margin:0">Termin 1 siap setelah SK Final dan kontrak lengkap. Termin 2 siap setelah laporan akhir dan luaran sah. DPI mengajukan termin dalam batch; Keuangan mencatat tanggal transfer.</p>
     ${b.kelola ? `<section class="kartu pad"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Siap diajukan ke keuangan <span class="meta">(${d.siap.length})</span></h2><button class="tombol utama" id="batch-baru" ${d.siap.length ? '' : 'disabled'}>Ajukan batch</button></div>
-      ${d.siap.length ? `<div class="daftar-pilih">${d.siap.map(t => `<label><input type="checkbox" value="${esc(t.id)}" checked> <span class="pil-skema">${esc(t.skema)}</span> <b>${esc(t.nama)}</b> <span class="meta">Termin ${esc(t.ke)} (${esc(t.persen)}%) · ${fRp(t.nominal)} · ${esc(t.judul)}</span></label>`).join('')}</div>` : '<p class="meta">Belum ada termin yang siap.</p>'}</section>` : ''}
+      ${d.siap.length ? `<div class="daftar-pilih">${d.siap.map(t => `<label><input type="checkbox" value="${esc(t.id)}" checked> <span class="pil-skema">${esc(singkatSkema(t.skema))}</span> <b>${esc(t.nama)}</b> <span class="meta">Termin ${esc(t.ke)} (${esc(t.persen)}%) · ${fRp(t.nominal)} · ${esc(t.judul)}</span></label>`).join('')}</div>` : '<p class="meta">Belum ada termin yang siap.</p>'}</section>` : ''}
     ${d.gagal.length ? `<section class="kartu pad kartu-hangat"><h2 style="color:inherit">Kontrak berakhir tanpa luaran (${d.gagal.length})</h2><p class="kecil" style="margin:4px 0 8px">Sesuai panduan, termin 2 (20%) dikembalikan ke LPDP melalui IPB.</p>
       ${d.gagal.map(t => `<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><a href="#/usulan/${encodeURIComponent(t.usulan_id)}" style="color:inherit;flex:1"><b>${esc(t.nama)}</b> · ${esc(t.judul)} · ${fRp(t.nominal)}</a>${b.kelola ? `<button class="tombol-mini" data-kembali="${esc(t.id)}">Tandai dikembalikan</button>` : ''}</div>`).join('')}</section>` : ''}
     ${d.batch.map(x => `<section class="kartu pad"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1"><h2>${esc(x.judul)}</h2><p class="meta" style="margin:2px 0 0">Diajukan ${esc(fTanggal(x.tanggal_ajukan))} · ${x.item.length} termin · total <b>${fRp(x.total)}</b></p></div>
         <span class="pil biru">Diajukan ${x.item.filter(t => t.status === 'Diajukan').length}</span><span class="pil hijau">Cair ${x.item.filter(t => t.status === 'Cair').length}</span>
         ${b.cair && x.item.some(t => t.status === 'Diajukan') ? `<button class="tombol" data-cair-batch="${esc(x.id)}">Catat transfer (semua)</button>` : ''}</div>
-      <div class="gulir-x"><table class="tabel"><thead><tr><th>Penerima</th><th>Skema</th><th>Termin</th><th>Nominal</th><th>Status</th><th>Tanggal</th>${b.cair ? '<th></th>' : ''}</tr></thead><tbody>${x.item.map(t => `<tr><td><a href="#/usulan/${encodeURIComponent(t.usulan_id)}">${esc(t.nama)}</a><div class="meta">${esc(t.kode_tampil)}</div></td><td>${esc(t.skema)}</td><td>${esc(t.ke)} (${esc(t.persen)}%)</td><td>${fRp(t.nominal)}</td>
+      <div class="gulir-x"><table class="tabel"><thead><tr><th>Penerima</th><th>Skema</th><th>Termin</th><th>Nominal</th><th>Status</th><th>Tanggal</th>${b.cair ? '<th></th>' : ''}</tr></thead><tbody>${x.item.map(t => `<tr><td><a href="#/usulan/${encodeURIComponent(t.usulan_id)}">${esc(t.nama)}</a><div class="meta">${esc(kodeTampil(t.kode_tampil))}</div></td><td>${esc(singkatSkema(t.skema))}</td><td>${esc(t.ke)} (${esc(t.persen)}%)</td><td>${fRp(t.nominal)}</td>
         <td><span class="pil ${t.status === 'Cair' ? 'hijau' : 'biru'}">${esc(t.status)}</span></td><td class="meta">${t.status === 'Cair' ? esc(fTanggal(t.tanggal)) : ''}</td>${b.cair ? `<td>${t.status === 'Diajukan' ? `<button class="tombol-mini" data-cair="${esc(t.id)}">Cair</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div></section>`).join('') || '<div class="kartu pad"><p class="meta" style="margin:0">Belum ada batch pencairan.</p></div>'}</div>`;
   const bb = $('#batch-baru', isi); if (bb) bb.onclick = async () => {
     const ids = $$('.daftar-pilih input:checked', isi).map(c => c.value);
@@ -205,11 +205,11 @@ async function tabKonfig(isi, app, ulang) {
     <section class="kartu pad"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Skema hibah</h2>${ubah ? `<button class="tombol" id="skema-baru">${ikon('tambah')} Skema</button>` : ''}</div>
       <p class="meta" style="margin:4px 0 8px">Angka awal diambil dari KAK EQUITY 2026/2027. Keputusan yang sudah dibuat tidak berubah karena parameternya disalin ke usulan saat diputuskan.</p>
       <div class="gulir-x"><table class="tabel"><thead><tr><th>Kode</th><th>Nama</th><th>Perhitungan</th><th>Plafon</th><th>Termin</th><th>Luaran wajib</th><th>Target</th><th>Anggaran</th><th>Aktif</th>${ubah ? '<th></th>' : ''}</tr></thead><tbody>
-      ${d.skema.map(s => `<tr><td><span class="pil-skema">${esc(s.kode)}</span></td><td>${esc(s.nama)}<div class="meta">${esc(s.label_pengusul)}${s.label_mitra ? ' · ' + esc(s.label_mitra) : ''}</div></td>
+      ${d.skema.map(s => `<tr><td><span class="pil-skema">${esc(singkatSkema(s.kode))}</span></td><td>${esc(s.nama)}<div class="meta">${esc(s.label_pengusul)}${s.label_mitra ? ' · ' + esc(s.label_mitra) : ''}</div></td>
         <td>${s.hitung === 'lumpsum' ? `Lumpsum ${fRp(s.plafon_bulanan)}/bln${s.maks_bulan ? ', maks ' + esc(s.maks_bulan) + ' bln' : ''}${s.plafon_lain ? `<div class="meta">+ transport/visa/asuransi maks. ${fRp(s.plafon_lain)}</div>` : ''}` : 'Plafon per penerima'}</td><td>${fRp(s.plafon || '')}</td><td>${esc(String(s.termin).replace(',', ' / '))}%</td>
         <td>${s.wajib_luaran === 'ya' ? '<span class="pil biru">ya</span>' : '—'}${s.syarat_peserta ? `<div class="meta">Peserta ${esc(s.syarat_peserta.replace(',', ', ≥'))}% LN</div>` : ''}</td><td>${esc(s.kuota || '—')}</td><td>${fRp(s.anggaran || '')}</td>
-        <td>${s.aktif === 'tidak' ? '<span class="pil abu">tidak</span>' : '<span class="pil hijau">ya</span>'}</td>${ubah ? `<td><button class="tombol-mini" data-skema="${esc(s.kode)}" aria-label="Ubah ${esc(s.kode)}">${ikon('pena', 12)}</button></td>` : ''}</tr>`).join('')}</tbody></table></div></section>
-    ${d.skema.map(s => `<section class="kartu pad"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Dokumen ${esc(s.kode)} · ${esc(s.nama)}</h2>${ubah ? `<button class="tombol-mini" data-ck-baru="${esc(s.kode)}">${ikon('tambah', 12)} Dokumen</button>` : ''}</div>
+        <td>${s.aktif === 'tidak' ? '<span class="pil abu">tidak</span>' : '<span class="pil hijau">ya</span>'}</td>${ubah ? `<td><button class="tombol-mini" data-skema="${esc(s.kode)}" aria-label="Ubah ${esc(s.nama)}">${ikon('pena', 12)}</button></td>` : ''}</tr>`).join('')}</tbody></table></div></section>
+    ${d.skema.map(s => `<section class="kartu pad"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Dokumen ${esc(s.nama)}</h2>${ubah ? `<button class="tombol-mini" data-ck-baru="${esc(s.kode)}">${ikon('tambah', 12)} Dokumen</button>` : ''}</div>
       ${s.keterangan ? `<details><summary class="meta">Ringkasan aturan</summary><p class="kecil" style="white-space:pre-wrap">${esc(s.keterangan)}</p></details>` : ''}
       ${d.faseDok.map(f => { const it = d.checklist.filter(c => c.skema === s.kode && c.fase === f && c.aktif !== 'tidak'); return it.length ? `<h3 class="kecil" style="margin:10px 0 4px">${esc(LF[f] || f)}</h3><ul class="daftar-ck">${it.map(c => `<li><b style="font-weight:500">${esc(c.nama)}</b> ${c.wajib === 'ya' ? '<span class="pil biru">wajib</span>' : '<span class="pil abu">opsional</span>'}${c.perlu_hc === 'ya' ? ' <span class="pil abu">HC</span>' : ''}${c.perlu_nominal === 'ya' ? ' <span class="pil abu">nominal</span>' : ''}
         ${c.keterangan ? `<div class="meta">${esc(c.keterangan)}</div>` : ''}${ubah ? ` <button class="tombol-mini" data-ck="${esc(c.id)}" aria-label="Ubah">${ikon('pena', 12)}</button>` : ''}</li>`).join('')}</ul>` : ''; }).join('')}</section>`).join('')}</div>`;

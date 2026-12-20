@@ -3,4 +3,4 @@
 export const API_URL = 'https://copm-api.dpiipb.workers.dev/api';
 // v2.5: lingkungan uji (Worker + D1 terpisah). Buka COPM dengan ?lingkungan=uji untuk memakainya; ?lingkungan=produksi untuk kembali.
 export const API_URL_UJI = 'https://copm-api-uji.dpiipb.workers.dev/api';
-export const VERSI_WEB = '3.3.1';
+export const VERSI_WEB = '3.4.0';

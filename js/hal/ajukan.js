@@ -15,13 +15,16 @@ export async function render(w, app, param) {
     JSON.parse(localStorage.getItem(KUNCI_DRAF + (desain ? 'd' : 's')) || '{}'), { berkas: [], agenda_id: '' });
   // v3.3: #/ajukan/surat/kegiatan/AGD-… → surat ditautkan ke kegiatan (tampil di halaman Kegiatan)
   const iKeg = param.indexOf('kegiatan'); if (iKeg >= 0 && param[iKeg + 1]) st.agenda_id = param[iKeg + 1];
+  // v3.4: …/kebutuhan/Surat tugas → pengajuan ini memenuhi kebutuhan surat kegiatan (chip ✓ di agenda)
+  const iKeb = param.indexOf('kebutuhan'); st.kebutuhan = st.agenda_id && iKeb >= 0 ? (param[iKeb + 1] || '') : '';
+  if (st.kebutuhan === 'Surat tugas' && !desain) st.jenis = 'Surat Tugas';
   const ttdTerakhir = localStorage.getItem('copm_ttd_terakhir') || (ref.penandatangan[0] && ref.penandatangan[0].jabatan) || '';
   const tenggatChip = [[2, '+2 hari'], [7, '+7 hari'], [14, '+14 hari']];
 
   w.innerHTML = `
     <div class="atas"><a href="#/beranda" class="kecil">← Beranda</a></div>
     <h1>${catat ? 'Catat <em>atas nama</em>' : desain ? 'Ajukan <em>desain</em>' : 'Ajukan <em>surat</em>'}</h1>
-    ${st.agenda_id ? `<div class="kartu pad" id="info-kegiatan" style="display:flex;gap:10px;align-items:center"><span class="kd w-magenta">[AGN]</span><span class="kecil">Untuk kegiatan <b id="nama-kegiatan">${esc(st.agenda_id)}</b>. Pengajuan ini akan tampil di halaman kegiatan.</span><a class="tombol-mini" style="margin-left:auto" href="#/kegiatan/${encodeURIComponent(st.agenda_id)}">Kembali ke kegiatan</a></div>` : ''}
+    ${st.agenda_id ? `<div class="kartu pad" id="info-kegiatan" style="display:flex;gap:10px;align-items:center"><span class="kd w-magenta">[AGN]</span><span class="kecil">${st.kebutuhan ? `<b>${esc(st.kebutuhan)}</b> untuk` : 'Untuk'} kegiatan <b id="nama-kegiatan">${esc(st.agenda_id)}</b>. Pengajuan ini akan tampil di halaman kegiatan${st.kebutuhan ? ' dan menandai kebutuhannya ✓' : ''}.</span><a class="tombol-mini" style="margin-left:auto" href="#/kegiatan/${encodeURIComponent(st.agenda_id)}">Kembali ke kegiatan</a></div>` : ''}
     <div class="dua-kolom">
       <form class="kartu lebar" style="padding:22px;gap:18px" novalidate>
         ${catat ? `<div class="grid-2">
@@ -47,7 +50,7 @@ export async function render(w, app, param) {
   const f = $('form', w);
   pasangBersih(f);
   if ($('#tujuan', f)) pasangPilihTujuan($('#tujuan', f));
-  const simpanDraf = () => { const s = { ...st, berkas: undefined, agenda_id: undefined }; ['perihal', 'ringkasan', 'substansi'].forEach(k => { const i = $('#' + k, f); if (i) s[k] = i.value; }); localStorage.setItem(KUNCI_DRAF + (desain ? 'd' : 's'), JSON.stringify(s)); };
+  const simpanDraf = () => { const s = { ...st, berkas: undefined, agenda_id: undefined, kebutuhan: undefined }; ['perihal', 'ringkasan', 'substansi'].forEach(k => { const i = $('#' + k, f); if (i) s[k] = i.value; }); localStorage.setItem(KUNCI_DRAF + (desain ? 'd' : 's'), JSON.stringify(s)); };
   const segar = () => { ringkasan(w, st, desain); simpanDraf(); };
 
   // ---------- jalur
@@ -83,7 +86,7 @@ export async function render(w, app, param) {
   f.addEventListener('submit', e => { e.preventDefault(); kirim(w, f, st, desain, catat, app); });
   if (st.agenda_id) api('detailKegiatan', { id: st.agenda_id }).then(d => {
     const a = d.kegiatan, n = $('#nama-kegiatan', w); if (n) n.textContent = `${a.judul} (${a.tanggal_mulai})`;
-    const pi = $('#perihal', f); if (pi && !pi.value) pi.placeholder = 'Mis. Undangan ' + a.judul;
+    const pi = $('#perihal', f); if (pi && !pi.value) { if (st.kebutuhan) pi.value = `${st.kebutuhan} ${a.judul}`; else pi.placeholder = 'Mis. Undangan ' + a.judul; }
     const ca = $('#c-acara', f);
     if (ca && !desain) { st.acara = true; ca.checked = true; const sa = $('#sub-acara', f); if (sa) sa.hidden = false;
       const isi = (id, v) => { const i = $('#' + id, f); if (i && !i.value) i.value = v || ''; };
@@ -227,7 +230,7 @@ function nilaiForm(f, st, desain) {
   const jalur2 = st.jalur === 2;
   const pdf = st.berkas.filter(b => /\.pdf$/i.test(b.file.name));
   const d = {
-    agenda_id: st.agenda_id || '',
+    agenda_id: st.agenda_id || '', kebutuhan_agenda: st.kebutuhan || '',
     jenis: 'Surat', tipe: jalur2 ? (pdf.length && pdf.length === st.berkas.length ? 'siap_disign' : 'draft_saya') : 'buat_dari_nol',
     perihal: v('perihal'), kategori: st.jenis, ringkasan: jalur2 ? '' : v('ringkasan'), acara: st.acara,
     kegiatan_tanggal: st.acara ? v('k-tanggal') : '', kegiatan_waktu_mulai: st.acara ? v('k-waktu') : '', kegiatan_lokasi: st.acara ? v('k-lokasi') : '', kegiatan_nama: st.acara ? v('perihal') : '',

@@ -135,7 +135,7 @@ async function ubah(w, app, r, data) {
     <div class="isian-grup"><label for="p-fak">Posisi di fakultas</label><input id="p-fak" class="isian" value="${esc(r.fakultas || '')}" placeholder="Mis. Dosen Departemen Teknik Mesin dan Biosistem"></div>
     <div class="grid-2"><div class="isian-grup" data-kolom="nip"><label for="p-nip">NIP</label><input id="p-nip" class="isian" inputmode="numeric" value="${esc(r.nip || '')}"><span class="pesan-galat"></span></div>
       <div class="isian-grup" data-kolom="no_wa"><label for="p-wa">No. WA</label><input id="p-wa" class="isian" inputmode="tel" placeholder="0812…" value="${esc(r.no_wa || '')}"><span class="pesan-galat"></span></div></div>
-    <p class="meta" style="margin:0">NIP &amp; WA hanya terlihat oleh pengguna COPM yang sudah masuk.</p></div>`,
+    <p class="meta" style="margin:0">NIP &amp; WA hanya terlihat oleh pengguna DPI HUB yang sudah masuk.</p></div>`,
     saatBuka: dl => { const u = $('#p-unit', dl), g = $('#g-induk-unit', dl); const segar = () => { g.hidden = !u.value.trim() || unitList.includes(u.value.trim()); }; u.addEventListener('input', segar); segar(); },
     tombol: [...(r.id ? [{ label: 'Nonaktifkan', gaya: 'bahaya', periksa: dl => kirim(dl, true) }] : []), { label: 'Batal', nilai: null, gaya: 'hantu' }, { label: 'Simpan', gaya: 'utama', periksa: dl => kirim(dl, false) }] });
   async function kirim(dl, hapus) {
