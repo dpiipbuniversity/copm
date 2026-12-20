@@ -1,9 +1,9 @@
 import { api, unggah, GalatApi } from '../api.js';
 import * as cache from '../cache.js';
-import { esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, favikon, pasangFavikon, modal, tampilkanGalat, tombolSibuk, $, $$, toast } from '../ui.js';
+import { JENIS_SURAT, daftarEkosistem, fRp, esc, ikon, fTanggal, hariIni, sapaan, pilStatus, pilPrioritas, kerangkaBaris, animasiAngka, tundaRingan, labelSurat, pasangBersih, favikon, pasangFavikon, modal, tampilkanGalat, tombolSibuk, $, $$, toast } from '../ui.js';
 import { dataLonceng, pergi } from '../app.js';
 
-const st = { tab: '', kartu: '', q: '', halaman: 1, urut: 'batas' };
+const st = { tab: '', kartu: '', q: '', halaman: 1, urut: 'batas', kat: '', kategori: '', ekosistem: '' };
 const KARTU = [
   ['Baru', 'Baru', 'linear-gradient(90deg,#38BDF8,#93C5FD)'], ['Diproses', 'Diproses', 'linear-gradient(90deg,#233A90,#3B82F6)'],
   ['mendesak', 'Mendesak', 'linear-gradient(90deg,#FBBF24,#F97316)'], ['selesai_bulan_ini', 'Selesai bulan ini', 'linear-gradient(90deg,#34D399,#A7F3D0)']
@@ -32,8 +32,9 @@ export async function render(w, app) {
       </div>
     </section>
     <div class="angka-grid" id="angka">${KARTU.map(([k, l, g]) => `<button type="button" class="angka" data-k="${k}" aria-pressed="${st.kartu === k}"><span class="meta" style="font-size:13px">${l}</span><b>–</b><i style="background:${g}"></i></button>`).join('')}</div>
-    <div class="dua-kolom">
-      <section class="kartu lebar" style="overflow:hidden;gap:0">
+    <div class="dua-kolom"><div class="lebar">
+      <div id="kartu-hari"></div>
+      <section class="kartu" style="overflow:hidden;gap:0">
         <div class="kartu-kepala">
           <h2>Antrean</h2>
           <div class="tab" role="tablist"><button role="tab" data-tab="saya" aria-selected="${st.tab === 'saya'}">Pesanan saya</button><button role="tab" data-tab="semua" aria-selected="${st.tab === 'semua'}">Seluruh DPI</button></div>
@@ -42,11 +43,16 @@ export async function render(w, app) {
           <span id="filter-aktif"></span><span class="meta" style="margin-left:auto" id="jumlah"></span>
           <div class="tab tukar-tampilan" role="tablist" aria-label="Tampilan antrean"><button role="tab" data-tampil="tabel" aria-selected="${st.tampil !== 'kalender'}">Tabel</button><button role="tab" data-tampil="kalender" aria-selected="${st.tampil === 'kalender'}">Kalender</button></div>
         </div>
+        <div class="filter-antre" role="group" aria-label="Filter kategori">
+          ${[['', 'Semua', ''], ['Surat', 'Surat', 'SRT'], ['Desain', 'Desain', 'DSN'], ['Agenda', 'Agenda', 'AGN']].map(([k, l, kd]) => `<button type="button" class="chip-jenis ${kd ? 'w-' + { SRT: 'biru', DSN: 'kuning', AGN: 'magenta' }[kd] : ''}" data-kat="${k}" aria-pressed="${st.kat === k}">${kd ? `<b class="kd-mini">${kd}</b> ` : ''}${l}</button>`).join('')}
+          <label class="sr" for="f-jenis">Jenis surat</label><select id="f-jenis" class="isian" ${st.kat === 'Desain' || st.kat === 'Agenda' ? 'hidden' : ''}><option value="">Semua jenis surat</option>${JENIS_SURAT.map(j => `<option ${st.kategori === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>
+          ${daftarEkosistem(app).length ? `<label class="sr" for="f-eko">Ekosistem</label><select id="f-eko" class="isian" ${st.kat === 'Agenda' ? 'hidden' : ''}><option value="">Semua ekosistem</option>${daftarEkosistem(app).map(e => `<option ${st.ekosistem === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>` : ''}
+        </div>
         <div id="wadah-kalender" class="wadah-kalender" hidden></div>
         <div class="gulir-x tabel-antre"><table class="tabel"><thead><tr><th>Surat / desain</th><th class="kol-pemohon">Pemohon</th><th>Tenggat</th><th>Status</th></tr></thead><tbody id="baris">${kerangkaBaris(5, 4)}</tbody></table></div>
         <div class="daftar-kartu" id="baris-hp"></div>
         <div id="halaman-nav" style="display:flex;gap:8px;justify-content:flex-end;padding:12px 20px"></div>
-      </section>
+      </section></div>
       <aside class="samping">
         <section class="kartu pad kartu-langit" id="kartu-nomor" style="display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Nomor surat hari ini</h2><span class="meta" id="nomor-jatah"></span></div>
@@ -62,8 +68,7 @@ export async function render(w, app) {
           <div style="display:flex;align-items:center;gap:10px"><span class="ikon-hangat" aria-hidden="true">${ikon('unggah', 16)}</span><h2 style="color:inherit;flex:1">Selesai, berkas final belum diunggah</h2><b class="jumlah-penting" id="jumlah-final"></b></div>
           <p class="kecil" style="margin:8px 0 10px">Ditandai selesai dengan "Upload nanti". Unggah berkas finalnya dari halaman tiket.</p>
           <div id="daftar-final" class="kecil daftar-final"></div></section>` : ''}
-        ${app.fitur('modul_program') && app.izin('program_lihat') ? '<section id="kartu-program" class="kartu pad ringkas-program"><div class="kerangka" style="height:60px"></div></section>' : ''}
-        <section id="kartu-agenda" class="kartu pad"><div class="kerangka" style="height:80px"></div></section>
+        ${app.fitur('modul_program') && app.izin('hibah_lihat') ? '<section id="kartu-program" class="kartu pad ringkas-program"><div class="kerangka" style="height:60px"></div></section>' : ''}
         ${tautanCepat(app)}
       </aside>
     </div>`;
@@ -74,6 +79,16 @@ export async function render(w, app) {
   $$('#angka .angka', w).forEach(b => b.addEventListener('click', () => { st.kartu = st.kartu === b.dataset.k ? '' : b.dataset.k; st.halaman = 1; $$('#angka .angka', w).forEach(x => x.setAttribute('aria-pressed', x.dataset.k === st.kartu)); muat(); }));
   $$('[data-tab]', w).forEach(b => b.addEventListener('click', () => { st.tab = b.dataset.tab; st.halaman = 1; $$('[data-tab]', w).forEach(x => x.setAttribute('aria-selected', x === b)); muat(); }));
   $('#urut', w).addEventListener('change', e => { st.urut = e.target.value; muat(); });
+  $$('[data-kat]', w).forEach(b => b.addEventListener('click', () => {
+    st.kat = b.dataset.kat; st.halaman = 1; if (st.kat === 'Desain' || st.kat === 'Agenda') st.kategori = '';
+    $$('[data-kat]', w).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const fj = $('#f-jenis', w); if (fj) { fj.hidden = st.kat === 'Desain' || st.kat === 'Agenda'; fj.value = st.kategori; }
+    const fe = $('#f-eko', w); if (fe) fe.hidden = st.kat === 'Agenda';
+    if (st.tampil === 'kalender' && kalSt.gambar) { kalSt.kat = st.kat; kalSt.gambar(false); }
+    muat();
+  }));
+  const fj = $('#f-jenis', w); if (fj) fj.onchange = () => { st.kategori = fj.value; st.halaman = 1; muat(); };
+  const fe = $('#f-eko', w); if (fe) fe.onchange = () => { st.ekosistem = fe.value; st.halaman = 1; muat(); };
   $('#cari', w).addEventListener('input', tundaRingan(e => { st.q = e.target.value.trim(); st.halaman = 1; muat(); }, 300));
   pasangBersih(w);
   pasangFavikon(w);
@@ -86,8 +101,10 @@ export async function render(w, app) {
   await muat();
 }
 
+const kalSt = {};
 async function muatDaftar(w, app) {
-  const param = { filter: { milik: st.tab === 'saya', kartu: ['mendesak', 'selesai_bulan_ini'].includes(st.kartu) ? st.kartu : '', status: ['Baru', 'Diproses'].includes(st.kartu) ? st.kartu : '', q: st.q }, halaman: st.halaman, urut: st.urut };
+  if (st.kat === 'Agenda') return muatAgenda(w, app);
+  const param = { filter: { jenis: st.kat === 'Surat' || st.kat === 'Desain' ? st.kat : '', kategori: st.kat !== 'Desain' ? st.kategori : '', ekosistem: st.ekosistem, milik: st.tab === 'saya', kartu: ['mendesak', 'selesai_bulan_ini'].includes(st.kartu) ? st.kartu : '', status: ['Baru', 'Diproses'].includes(st.kartu) ? st.kartu : '', q: st.q }, halaman: st.halaman, urut: st.urut };
   const kunci = 'daftar:' + JSON.stringify(param);
   const lama = await cache.ambil(kunci);
   if (lama) gambar(w, app, lama);
@@ -110,11 +127,15 @@ function gambar(w, app, d) {
   const hf = $('#hapus-filter', w); if (hf) hf.onclick = () => { st.kartu = ''; $$('#angka .angka', w).forEach(x => x.setAttribute('aria-pressed', 'false')); muatDaftar(w, app); };
   const tenggat = b => b.batas_keperluan ? `${fTanggal(b.batas_keperluan)}` : '—';
   const status = b => b.status === 'Selesai' || b.status === 'Dibatalkan' ? pilStatus(b.status) : (b.prioritas === 'Mendesak' ? pilPrioritas('Mendesak') + ' ' : '') + pilStatus(b.status, b.substatus);
+  $('thead tr', w.querySelector('.tabel-antre')).innerHTML = '<th>Surat / desain</th><th class="kol-pemohon">Pemohon</th><th>Tenggat</th><th>Status</th>';
+  const kd = b => b.jenis === 'Desain' ? 'DSN' : 'SRT';
+  const kodeB = b => `<span class="kd w-${kd(b) === 'DSN' ? 'kuning' : 'biru'}">[${kd(b)}]</span>`;
+  const bolaB = b => b.baru ? '<span class="titik-baru" title="Belum kamu buka sejak ada perubahan" aria-label="Belum dibuka"></span>' : '';
   $('#baris', w).innerHTML = d.baris.length ? d.baris.map(b => `<tr data-tiket="${esc(b.tiket)}" class="${b.baru ? 'baris-baru' : ''}">
-    <td class="sel-label">${labelSurat(b, '#/tiket/' + encodeURIComponent(b.tiket))}<div class="meta kol-pemohon-kecil">${esc(b.pemohon)}</div></td>
-    <td style="white-space:nowrap" class="kol-pemohon">${esc(b.pemohon)}</td><td style="white-space:nowrap">${tenggat(b)}</td><td>${status(b)}${aksiBaris(app, b)}</td></tr>`).join('')
+    <td class="sel-label">${bolaB(b)}${kodeB(b)} ${labelSurat(b, '#/tiket/' + encodeURIComponent(b.tiket))}<div class="meta kol-pemohon-kecil">${esc(b.pemohon)}${b.kategori ? ' · ' + esc(b.kategori) : ''}</div></td>
+    <td style="white-space:nowrap" class="kol-pemohon">${esc(b.pemohon)}${b.ekosistem ? `<div class="meta">${esc(b.ekosistem)}</div>` : ''}</td><td style="white-space:nowrap">${tenggat(b)}</td><td>${status(b)}${aksiBaris(app, b)}</td></tr>`).join('')
     : `<tr><td colspan="4" class="redup" style="padding:28px 20px">Belum ada pengajuan di sini. <a class="lanjut" href="#/ajukan/surat">Ajukan surat</a></td></tr>`;
-  $('#baris-hp', w).innerHTML = d.baris.map(b => `<a href="#/tiket/${encodeURIComponent(b.tiket)}" class="${b.baru ? 'baris-baru' : ''}"><span style="display:flex;justify-content:flex-end;gap:8px" class="meta">${status(b)}</span><span class="sel-label">${labelSurat(b)}</span><span class="meta">${esc(b.pemohon)} · tenggat ${tenggat(b)}</span></a>`).join('');
+  $('#baris-hp', w).innerHTML = d.baris.map(b => `<a href="#/tiket/${encodeURIComponent(b.tiket)}" class="${b.baru ? 'baris-baru' : ''}"><span style="display:flex;justify-content:flex-end;gap:8px" class="meta">${status(b)}</span><span class="sel-label">${bolaB(b)}${kodeB(b)} ${labelSurat(b)}</span><span class="meta">${esc(b.pemohon)} · tenggat ${tenggat(b)}</span></a>`).join('');
   $$('#baris [data-aksi-baris]', w).forEach(btn => btn.addEventListener('click', e => {
     e.stopPropagation();
     const b = d.baris.find(x => x.tiket === btn.dataset.tiket);
@@ -156,7 +177,7 @@ function tautanCepat(app) {
 // Hiasan lingkaran warna-warni (sama dengan v2.0), titik dipindah ke cincin luar supaya tidak menutupi tanggal.
 const HIAS_TANGGAL = `<svg class="hias" aria-hidden="true" viewBox="0 0 260 260"><defs><linearGradient id="ht1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#233A90"/><stop offset="1" stop-color="#38BDF8"/></linearGradient><linearGradient id="ht2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/></linearGradient></defs>
   <circle cx="130" cy="130" r="118" fill="none" stroke="url(#ht1)" stroke-width="1.5" opacity=".35"/><circle cx="130" cy="130" r="96" fill="none" stroke="url(#ht1)" stroke-width="1.5" opacity=".5"/><circle cx="130" cy="130" r="74" fill="none" stroke="url(#ht2)" stroke-width="1.5" opacity=".7"/>
-  <circle cx="226.7" cy="62.3" r="9" fill="url(#ht2)"/><circle cx="19" cy="170" r="6" fill="url(#ht1)"/></svg>`;
+  <g class="orbit o1"><circle cx="226.7" cy="62.3" r="9" fill="url(#ht2)"/></g><g class="orbit o2"><circle cx="19" cy="170" r="6" fill="url(#ht1)"/></g><g class="orbit o3"><circle cx="130" cy="56" r="4" fill="url(#ht2)" opacity=".8"/></g></svg>`;
 
 // Blok tanggal besar + jam real-time (WIB). Berhenti sendiri saat halaman berganti.
 const HARI_P = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -177,38 +198,52 @@ function jalankanJam(w) {
   timerJam = setInterval(tulis, 10000);
 }
 
-// ---- v3.0: ringkasan Program (mini bar fase per skema + perlu tindakan untuk peranku)
+// ---- v3.3: ringkasan Hibah (mini bar fase per skema + perlu tindakan untukku)
 async function pasangProgramBeranda(w, app) {
   const k = $('#kartu-program', w); if (!k) return;
   try {
-    const d = await api('ringkasProgram');
+    const d = await api('ringkasHibah');
     const total = p => Object.values(p.fase).reduce((a, b) => a + b, 0);
-    k.innerHTML = `<div style="display:flex;align-items:baseline;gap:6px"><h2 style="flex:1">Program</h2><a class="tombol-mini" href="#/program">Buka</a></div>
-      ${d.per.filter(p => total(p)).map(p => { const s = d.skema.find(x => x.kode === p.kode), t = total(p); return `<div><div style="display:flex;justify-content:space-between" class="kecil"><b>${esc(s.nama)}</b><span class="meta">${t} aktif</span></div>
-        <div class="bar-fase" title="${d.fase.map(([f, l]) => `${l}: ${p.fase[f]}`).join(' · ')}">${d.fase.map(([f, , wr]) => p.fase[f] ? `<span class="w-${wr}" style="width:${p.fase[f] / t * 100}%"></span>` : '').join('')}</div></div>`; }).join('') || '<p class="meta" style="margin:0">Belum ada kasus aktif.</p>'}
-      ${d.perluTindakan.length ? `<div><b class="kecil">Perlu tindakanmu (${d.perluTindakan.length})</b>${d.perluTindakan.slice(0, 5).map(x => `<a class="baris-agenda" href="#/kasus/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(x.skema)}</span><span class="baris-agenda-isi"><b>${esc(x.nama)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div>` : ''}`;
+    k.innerHTML = `<div style="display:flex;align-items:baseline;gap:6px"><h2 style="flex:1">Hibah</h2><a class="tombol-mini" href="#/hibah">Buka</a></div>
+      ${d.per.filter(p => total(p)).map(p => { const s = d.skema.find(x => x.kode === p.kode), t = total(p); return `<div><div style="display:flex;justify-content:space-between" class="kecil"><b>${esc(s.kode)} ${esc(s.nama)}</b><span class="meta">${t} aktif</span></div>
+        <div class="bar-fase" title="${d.fase.map(([f, l]) => `${l}: ${p.fase[f]}`).join(' · ')}">${d.fase.map(([f, , wr]) => p.fase[f] ? `<span class="w-${wr}" style="width:${p.fase[f] / t * 100}%"></span>` : '').join('')}</div></div>`; }).join('') || '<p class="meta" style="margin:0">Belum ada usulan aktif.</p>'}
+      ${d.perluTindakan.length ? `<div><b class="kecil">Perlu tindakanmu (${d.perluTindakan.length})</b>${d.perluTindakan.slice(0, 5).map(x => `<a class="baris-agenda" href="#/usulan/${encodeURIComponent(x.id)}"><span class="pil-skema">${esc(x.skema)}</span><span class="baris-agenda-isi"><b>${esc(x.nama)}</b><span class="meta">${esc(x.aksi)}</span></span></a>`).join('')}</div>` : ''}`;
   } catch (e) { k.remove(); }
 }
 
-// ---- v2.4: Agenda (kolom kanan) + tukar Tabel ⇄ Kalender. Modul kalender dimuat hanya saat Beranda dibuka.
+// ---- v3.3: Agenda harian di atas Antrean + tukar Tabel ⇄ Kalender. Modul kalender dimuat hanya saat Beranda dibuka.
+let modKal = null, hariSt = null;
 async function pasangAgendaBeranda(w, app) {
-  const m = await import('../kalender.js');
-  const wadah = $('#kartu-agenda', w); if (!wadah) return;
-  wadah.outerHTML = m.kartuAgenda();
-  const kal = { saatBerubah: () => ag && ag.segar(true) };
-  const ag = await m.pasangAgenda(w, app, () => { if (st.tampil === 'kalender' && kal.segar) kal.segar(); });
+  const m = modKal = await import('../kalender.js');
+  const wadah = $('#kartu-hari', w); if (!wadah) return;
+  wadah.outerHTML = m.kartuHari();
+  kalSt.saatBerubah = () => hariSt && hariSt.segar(true);
+  hariSt = m.pasangHari(w, app, () => { if (st.tampil === 'kalender' && kalSt.segar) kalSt.segar(); if (st.kat === 'Agenda') muatAgenda(w, app); });
   const tampil = async mode => {
     st.tampil = mode;
     $$('[data-tampil]', w).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tampil === mode)));
     const kalender = mode === 'kalender';
     $('#wadah-kalender', w).hidden = !kalender;
     ['.tabel-antre', '#baris-hp', '#halaman-nav'].forEach(q => { const el = $(q, w); if (el) el.style.display = kalender ? 'none' : ''; });
-    if (kalender) await m.tampilKalender($('#wadah-kalender', w), app, kal);
+    if (kalender) { kalSt.kat = st.kat; await m.tampilKalender($('#wadah-kalender', w), app, kalSt); }
   };
   $$('[data-tampil]', w).forEach(b => b.addEventListener('click', () => tampil(b.dataset.tampil)));
   if (st.tampil === 'kalender') tampil('kalender');
-  const segar = () => { if (!document.body.contains(w)) return document.removeEventListener('copm:agenda-segar', segar); ag && ag.segar(false); if (st.tampil === 'kalender' && kal.segar) kal.segar(); };
+  const segar = () => { if (!document.body.contains(w)) { document.removeEventListener('copm:agenda-segar', segar); document.removeEventListener('copm:agenda-dibaca', segar); return; }
+    hariSt && hariSt.segar(false); if (st.tampil === 'kalender' && kalSt.gambar) kalSt.gambar(false); };
   document.addEventListener('copm:agenda-segar', segar);
+  document.addEventListener('copm:agenda-dibaca', segar);
+}
+/** Filter "Agenda" pada tampilan Tabel: daftar agenda 60 hari ke depan. */
+async function muatAgenda(w, app) {
+  const m = modKal || (modKal = await import('../kalender.js'));
+  $('thead tr', w.querySelector('.tabel-antre')).innerHTML = '<th>Agenda</th><th class="kol-pemohon">PIC</th><th>Tanggal</th><th>Tempat</th>';
+  try {
+    const r = await m.barisAgenda(app);
+    $('#baris', w).innerHTML = r.html; $('#baris-hp', w).innerHTML = ''; $('#halaman-nav', w).innerHTML = '';
+    $('#jumlah', w).textContent = `(${r.items.length} agenda)`;
+    m.pasangBarisAgenda($('#baris', w), r.items, app, () => { m.lupakan(); muatAgenda(w, app); hariSt && hariSt.segar(true); });
+  } catch (e) { $('#baris', w).innerHTML = `<tr><td colspan="4" class="redup">${esc(e.message)}</td></tr>`; }
 }
 
 // ---- v2.3 (#7): Lihat · Selesai · Batal langsung dari antrean

@@ -2,7 +2,7 @@
 import { api, GalatApi } from '../api.js';
 import { esc, ikon, $, $$, toast, modal, tampilkanGalat, inisial, konfirmasi } from '../ui.js';
 
-const LABEL_PERAN = { staf: 'Staf', admin: 'Admin', pimpinan: 'Pimpinan', keuangan: 'Keuangan', evaluator: 'Evaluator' };
+const LABEL_PERAN = { staf: 'Staf', admin: 'Admin', pimpinan: 'Pimpinan', keuangan: 'Keuangan' };
 const pilPeran = p => `<span class="pil ${p === 'admin' ? 'biru' : p === 'staf' ? 'abu' : 'kuning'}">${LABEL_PERAN[p] || 'Staf'}</span>`;
 
 export async function render(w, app) {
@@ -11,15 +11,16 @@ export async function render(w, app) {
       <button class="tombol utama" id="btn-tambah">${ikon('tambah')} Tambah pengguna</button></div>
     <p class="redup kecil" style="margin:0">Nama panggilan dipakai untuk sapaan di Beranda dan kolom "Nama Pemakai" di sheet nomor surat (mis. Rafi, Mira). Nomor WA dipakai untuk kartu "Kabari pemohon".</p>
     <section class="kartu pad" id="keamanan" style="display:flex;flex-direction:column;gap:12px"><span class="kerangka" style="height:40px"></span></section>
-    <section class="kartu" style="overflow:hidden"><div class="gulir-x"><table class="tabel"><thead><tr><th>Nama</th><th>Panggilan</th><th>Peran</th><th>WhatsApp</th><th>Email</th><th>Status</th><th></th></tr></thead>
-      <tbody id="daftar"><tr><td colspan="7"><span class="kerangka" style="width:50%;height:14px"></span></td></tr></tbody></table></div></section>`;
-  let data = [];
+    <section class="kartu" style="overflow:hidden"><div class="gulir-x"><table class="tabel"><thead><tr><th>Nama</th><th>Panggilan</th><th>Ekosistem</th><th>Peran</th><th>WhatsApp</th><th>Email</th><th>Status</th><th></th></tr></thead>
+      <tbody id="daftar"><tr><td colspan="8"><span class="kerangka" style="width:50%;height:14px"></span></td></tr></tbody></table></div></section>`;
+  let data = [], labelIzin = {};
   const gambar = d => {
-    data = d.pengguna;
+    data = d.pengguna; labelIzin = d.labelIzin || {};
     $('#daftar', w).innerHTML = data.map(u => `<tr style="cursor:default">
       <td><span style="display:flex;align-items:center;gap:10px"><span class="avatar">${esc(inisial(u.nama))}</span><span><b style="font-weight:500">${esc(u.nama)}</b>${u.jabatan ? `<div class="meta">${esc(u.jabatan)}</div>` : ''}</span></span></td>
       <td>${esc(u.nama_panggilan) || '<span class="redup">—</span>'}</td>
-      <td>${pilPeran(u.peran)}${u.punya_passkey ? ' <span class="meta" title="Memakai Pass Key">🔑</span>' : (u.aktif ? ' <span class="pil kuning" title="Belum punya Pass Key">tanpa Pass Key</span>' : '')}</td>
+      <td>${esc(u.ekosistem) || '<span class="redup">—</span>'}</td>
+      <td>${pilPeran(u.peran)}${(u.izin_tambah || []).length ? ` <span class="pil biru" title="${esc(u.izin_tambah.map(k => (labelIzin[k] || k)).join(', '))}">+${u.izin_tambah.length} akses</span>` : ''}${u.punya_passkey ? ' <span class="meta" title="Memakai Pass Key">🔑</span>' : (u.aktif ? ' <span class="pil kuning" title="Belum punya Pass Key">tanpa Pass Key</span>' : '')}</td>
       <td style="white-space:nowrap">${u.wa ? esc('0' + u.wa.slice(2)) : '<span class="pil kuning">kosong</span>'}</td>
       <td class="potong" style="max-width:200px">${esc(u.email) || '—'}</td>
       <td>${u.aktif ? '<span class="pil hijau">Aktif</span>' : '<span class="pil abu">Nonaktif</span>'}</td>
@@ -35,7 +36,7 @@ export async function render(w, app) {
         <label class="sakelar"><input type="checkbox" id="wajib-pk" ${d.wajib_passkey ? 'checked' : ''}><span>Pass Key wajib untuk semua pengguna</span></label></div>
       <p class="meta" style="margin:0">${d.wajib_passkey ? 'Aktif: semua orang masuk dengan Pass Key, sehingga setiap tindakan jelas pelakunya.' : 'Belum aktif: staf tanpa Pass Key masih bisa masuk hanya dengan memilih nama.'}
         ${belum.length ? `<b>${belum.length} pengguna aktif belum punya Pass Key:</b> ${belum.map(u => esc(u.nama_panggilan || u.nama)).join(', ')}. Buatkan Pass Key awal lewat tombol ubah (pena).` : 'Semua pengguna aktif sudah punya Pass Key.'}</p>
-      <details><summary class="kecil" style="cursor:pointer;font-weight:500">Izin per peran (modul Program)</summary>
+      <details><summary class="kecil" style="cursor:pointer;font-weight:500">Izin per peran (Kegiatan & Dana, Hibah)</summary>
         <div class="gulir-x" style="margin-top:10px"><table class="tabel tabel-izin"><thead><tr><th>Izin</th>${peran.map(p => `<th>${esc(LABEL_PERAN[p] || p)}</th>`).join('')}</tr></thead><tbody>
         ${Object.keys(d.izin || {}).map(k => `<tr><td>${esc((d.labelIzin || {})[k] || k)}</td>${peran.map(p => `<td style="text-align:center"><input type="checkbox" data-izin="${esc(k)}" data-peran="${esc(p)}" ${d.izin[k].includes(p) ? 'checked' : ''} aria-label="${esc(((d.labelIzin || {})[k] || k) + ' – ' + (LABEL_PERAN[p] || p))}"></td>`).join('')}</tr>`).join('')}
         </tbody></table></div>
@@ -70,17 +71,21 @@ export async function render(w, app) {
         <span class="meta">Sampaikan langsung ke orangnya (bukan lewat grup). Ia bisa menggantinya sendiri di Lainnya → Akun.</span></div>
       <label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="u-aktif" ${u.aktif ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--utama-a)"> Aktif (muncul di daftar masuk)</label>
       ${u.punya_passkey && u.peran !== 'admin' ? '<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="u-hapuspk" style="width:20px;height:20px"> Hapus Pass Key (staf masuk cukup dengan nama)</label>' : ''}
+      <details ${(u.izin_tambah || []).length ? 'open' : ''}><summary class="kecil" style="cursor:pointer;font-weight:500">Akses tambahan untuk orang ini${(u.izin_tambah || []).length ? ` (${u.izin_tambah.length})` : ''}</summary>
+        <p class="meta" style="margin:6px 0">Di luar izin perannya. Mis. staf keuangan yang ikut memutuskan seleksi hibah. Butuh Pass Key.</p>
+        <div class="akses-tambah">${Object.entries(labelIzin).map(([k, l]) => `<label><input type="checkbox" data-akses="${esc(k)}" ${(u.izin_tambah || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></details>
     </div>`,
       saatBuka: dl => { $('#u-peran', dl).value = u.peran || 'staf'; },
       tombol: [{ label: 'Batal', nilai: null, gaya: 'hantu' }, { label: 'Simpan', gaya: 'utama', periksa: async dl => {
         try {
           return await api('simpanPengguna', { id: u.id || '', nama: $('#u-nama', dl).value, nama_panggilan: $('#u-panggil', dl).value, jabatan: $('#u-jab', dl).value,
             ekosistem: $('#u-eko', dl).value, peran: $('#u-peran', dl).value, wa: $('#u-wa', dl).value, email: $('#u-email', dl).value,
-            passkey_baru: $('#u-pk', dl).value, aktif: $('#u-aktif', dl).checked, hapus_passkey: !!($('#u-hapuspk', dl) && $('#u-hapuspk', dl).checked), pantau: u.pantau || '' });
+            passkey_baru: $('#u-pk', dl).value, aktif: $('#u-aktif', dl).checked, hapus_passkey: !!($('#u-hapuspk', dl) && $('#u-hapuspk', dl).checked), pantau: u.pantau || '',
+            izin_tambah: $$('[data-akses]:checked', dl).map(c => c.dataset.akses) });
         } catch (e) { if (e instanceof GalatApi) tampilkanGalat(dl, e.kolom, e.message); else toast(e.message, { galat: true }); return false; }
       } }] });
     if (v) { gambar(v); toast('Pengguna disimpan'); app.segarkanRef().catch(() => {}); }
   }
   $('#btn-tambah', w).onclick = () => dialog();
-  try { gambar(await api('daftarPengguna')); } catch (e) { $('#daftar', w).innerHTML = `<tr><td colspan="7" class="redup">${esc(e.message)}</td></tr>`; }
+  try { gambar(await api('daftarPengguna')); } catch (e) { $('#daftar', w).innerHTML = `<tr><td colspan="8" class="redup">${esc(e.message)}</td></tr>`; }
 }

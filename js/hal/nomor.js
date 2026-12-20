@@ -107,10 +107,18 @@ const panggil = (app, nama) => (((app.ref && app.ref.pengguna) || []).find(u => 
 function daftarPemakai(app) {
   return String((app.ref && app.ref.pengaturan.pemakai_nomor) || 'Rafi, Mira, Nanda, Arin, Hasna, Aziz, Ina, Anny, Gian, Feby').split(',').map(x => x.trim()).filter(Boolean);
 }
+/** v3.3: arti galat sinkron dalam bahasa awam (khusus admin). */
+function petunjukSinkron(p) {
+  p = String(p || '');
+  if (/Illegal spreadsheet id|Unexpected error while getting the method or property openById|not found/i.test(p)) return 'Cara memperbaiki: buka Apps Script "COPM v2 Jembatan" → Project Settings → Script properties. Isi NOMOR_SHEET_ID harus ID sheet nomor (bagian alamat di antara /d/ dan /edit), bukan "ya". Hapus barisnya untuk memakai sheet nomor bawaan, lalu jalankan sinkronNomor.';
+  if (/permission|akses|access/i.test(p)) return 'Akun pemilik Apps Script belum punya akses edit ke sheet nomor. Bagikan sheet itu ke akun tersebut sebagai Editor.';
+  if (/BRIDGE|kunci|401|403/i.test(p)) return 'BRIDGE_KEY di Apps Script tidak sama dengan di Worker. Samakan lalu jalankan sinkronNomor.';
+  return 'Buka Apps Script "COPM v2 Jembatan", jalankan sinkronNomor, lalu lihat Log untuk rinciannya.';
+}
 function gambarDaftar(w, app, d) {
   const s = d.sinkron, el = $('#status-sinkron', w);
   if (el) el.innerHTML = s && s.waktu ? `<p class="kecil" style="margin:0;padding:8px 20px;border-bottom:1px solid var(--garis-lembut)">${s.ok ? '<span class="pil hijau">Sinkron sheet ✓</span>' : '<span class="pil merah">Sinkron sheet gagal</span>'}
-    <span class="meta">${esc(s.waktu.slice(11, 16))} · mode ${esc(s.mode || '')}${s.antre ? ` · ${s.antre} perubahan menunggu dikirim` : ''}${s.ok ? '' : ' · ' + esc(s.pesan)}</span></p>`
+    <span class="meta">${esc(s.waktu.slice(11, 16))} · mode ${esc(s.mode || '')}${s.antre ? ` · ${s.antre} perubahan menunggu dikirim` : ''}${s.ok ? '' : ' · ' + esc(s.pesan)}</span>${!s.ok && app.admin ? `<br><span class="meta">${petunjukSinkron(s.pesan)}</span>` : ''}</p>`
     : app.admin ? '<p class="kecil meta" style="margin:0;padding:8px 20px">Sinkron sheet nomor belum berjalan (pasang pemicu di jembatan).</p>' : '';
   $('#daftar', w).innerHTML = d.baris.map(b => `<tr style="cursor:default" data-n="${esc(b.nomor)}"><td style="font-variant-numeric:tabular-nums;font-weight:600">${esc(b.nomor)}</td>
     <td class="tiket" style="white-space:nowrap">${esc(b.format)} <button type="button" class="tombol ikon hantu" data-salin="${esc(b.format)}" aria-label="Salin ${esc(b.format)}" style="min-height:32px;width:32px">⧉</button></td>

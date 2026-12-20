@@ -54,6 +54,16 @@ export async function unggah(tiket, berkas, tahap, opsi = {}) {
   if (!j.ok) throw new GalatApi(j.error || 'Unggah gagal.');
   return j.data;
 }
+/** v3.3: unggah berkas untuk objek selain tiket (tujuan: tim | hibah | dana) lewat jembatan yang sama. */
+export async function unggahObjek(opsi, berkas) {
+  if (demo()) { await new Promise(r => setTimeout(r, 400)); return { demo: true }; }
+  const t = await api('tiketUnggahObjek', { ...opsi, nama_asli: berkas.name, mime: berkas.type, ukuran: berkas.size });
+  const b64 = await keBase64(berkas);
+  const r = await fetch(t.url_jembatan, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ aksi: 'unggah', token: t.token, data_base64: b64 }) });
+  const j = await r.json().catch(() => ({ ok: false, error: 'Jawaban jembatan tidak terbaca.' }));
+  if (!j.ok) throw new GalatApi(j.error || 'Unggah gagal.');
+  return j.data;
+}
 export async function unduhZip(tiket) {
   const t = await api('unduhZip', { tiket });
   const r = await fetch(t.url_jembatan, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ aksi: 'zip', token: t.token }) });

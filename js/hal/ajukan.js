@@ -12,13 +12,16 @@ export async function render(w, app, param) {
   const desain = param[0] === 'desain', catat = param.includes('catat') && app.admin;
   const ref = app.ref || { penandatangan: [], formatDesain: [], penempatan: [], saranTujuan: [], pengguna: [] };
   const st = Object.assign({ jalur: 1, jenis: 'Surat Umum', hari: 7, batas: tambahHari(hariIni(), 7), acara: false, eoffice: true, emeterai: false, opsi: false, massal: false },
-    JSON.parse(localStorage.getItem(KUNCI_DRAF + (desain ? 'd' : 's')) || '{}'), { berkas: [] });
+    JSON.parse(localStorage.getItem(KUNCI_DRAF + (desain ? 'd' : 's')) || '{}'), { berkas: [], agenda_id: '' });
+  // v3.3: #/ajukan/surat/kegiatan/AGD-… → surat ditautkan ke kegiatan (tampil di halaman Kegiatan)
+  const iKeg = param.indexOf('kegiatan'); if (iKeg >= 0 && param[iKeg + 1]) st.agenda_id = param[iKeg + 1];
   const ttdTerakhir = localStorage.getItem('copm_ttd_terakhir') || (ref.penandatangan[0] && ref.penandatangan[0].jabatan) || '';
   const tenggatChip = [[2, '+2 hari'], [7, '+7 hari'], [14, '+14 hari']];
 
   w.innerHTML = `
     <div class="atas"><a href="#/beranda" class="kecil">← Beranda</a></div>
     <h1>${catat ? 'Catat <em>atas nama</em>' : desain ? 'Ajukan <em>desain</em>' : 'Ajukan <em>surat</em>'}</h1>
+    ${st.agenda_id ? `<div class="kartu pad" id="info-kegiatan" style="display:flex;gap:10px;align-items:center"><span class="kd w-magenta">[AGN]</span><span class="kecil">Untuk kegiatan <b id="nama-kegiatan">${esc(st.agenda_id)}</b>. Pengajuan ini akan tampil di halaman kegiatan.</span><a class="tombol-mini" style="margin-left:auto" href="#/kegiatan/${encodeURIComponent(st.agenda_id)}">Kembali ke kegiatan</a></div>` : ''}
     <div class="dua-kolom">
       <form class="kartu lebar" style="padding:22px;gap:18px" novalidate>
         ${catat ? `<div class="grid-2">
@@ -44,7 +47,7 @@ export async function render(w, app, param) {
   const f = $('form', w);
   pasangBersih(f);
   if ($('#tujuan', f)) pasangPilihTujuan($('#tujuan', f));
-  const simpanDraf = () => { const s = { ...st, berkas: undefined }; ['perihal', 'ringkasan', 'substansi'].forEach(k => { const i = $('#' + k, f); if (i) s[k] = i.value; }); localStorage.setItem(KUNCI_DRAF + (desain ? 'd' : 's'), JSON.stringify(s)); };
+  const simpanDraf = () => { const s = { ...st, berkas: undefined, agenda_id: undefined }; ['perihal', 'ringkasan', 'substansi'].forEach(k => { const i = $('#' + k, f); if (i) s[k] = i.value; }); localStorage.setItem(KUNCI_DRAF + (desain ? 'd' : 's'), JSON.stringify(s)); };
   const segar = () => { ringkasan(w, st, desain); simpanDraf(); };
 
   // ---------- jalur
@@ -78,6 +81,14 @@ export async function render(w, app, param) {
   if (!desain) pasangZona(w, f, st, segar, Number(ref.pengaturan && ref.pengaturan.batas_unggah_mb) || 20);
   // ---------- kirim
   f.addEventListener('submit', e => { e.preventDefault(); kirim(w, f, st, desain, catat, app); });
+  if (st.agenda_id) api('detailKegiatan', { id: st.agenda_id }).then(d => {
+    const a = d.kegiatan, n = $('#nama-kegiatan', w); if (n) n.textContent = `${a.judul} (${a.tanggal_mulai})`;
+    const pi = $('#perihal', f); if (pi && !pi.value) pi.placeholder = 'Mis. Undangan ' + a.judul;
+    const ca = $('#c-acara', f);
+    if (ca && !desain) { st.acara = true; ca.checked = true; const sa = $('#sub-acara', f); if (sa) sa.hidden = false;
+      const isi = (id, v) => { const i = $('#' + id, f); if (i && !i.value) i.value = v || ''; };
+      isi('k-tanggal', a.tanggal_mulai); isi('k-waktu', a.jam_mulai ? a.jam_mulai.replace(':', '.') + ' WIB' : ''); isi('k-lokasi', a.lokasi); }
+  }).catch(() => {});
   segar();
 }
 
@@ -94,9 +105,9 @@ function formSurat(ref, st) {
       <div class="isian-grup" data-kolom="link_draft"><label for="link_docs">…atau tempel tautan Google Docs</label><div class="isian-bungkus"><input id="link_docs" class="isian" type="url" placeholder="https://docs.google.com/document/d/…" value="${esc(st.link_docs || '')}"></div><span class="pesan-galat"></span></div>
     </div>
     <div class="isian-grup" data-kolom="perihal"><label for="perihal">Perihal</label><div class="isian-bungkus"><input id="perihal" class="isian" maxlength="200" placeholder="Mis. Undangan rapat koordinasi mitra" value="${esc(st.perihal || '')}"></div><span class="pesan-galat"></span></div>
-    <div class="isian-grup" data-kolom="kategori"><span class="label">Jenis (sesuai E-Office)</span><div class="chip-baris">${JENIS.map(j => `<button type="button" class="chip" data-jenis="${j}" aria-pressed="${st.jenis === j}">${j}</button>`).join('')}</div><span class="pesan-galat"></span></div>
+    <div class="isian-grup" data-kolom="kategori"><span class="label" style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">Jenis (sesuai E-Office)${ref.pengaturan && ref.pengaturan.folder_template_url ? `<a class="kecil lanjut" style="margin-left:auto" href="${esc(ref.pengaturan.folder_template_url)}" target="_blank" rel="noopener">Lihat format surat ↗</a>` : ''}</span><div class="chip-baris">${JENIS.map(j => `<button type="button" class="chip" data-jenis="${j}" aria-pressed="${st.jenis === j}">${j}</button>`).join('')}</div><span class="pesan-galat"></span></div>
     <div id="jalur1" ${st.jalur === 1 ? '' : 'hidden'} style="display:flex;flex-direction:column;gap:18px">
-      <div class="isian-grup" data-kolom="ringkasan"><label for="ringkasan">Ringkasan isi</label><textarea id="ringkasan" class="isian" rows="3" placeholder="Inti surat dalam 1–3 kalimat">${esc(st.ringkasan || '')}</textarea><span class="pesan-galat"></span></div>
+      <div class="isian-grup" data-kolom="ringkasan"><label for="ringkasan">Ringkasan isi</label><textarea id="ringkasan" class="isian" rows="3" placeholder="Isian ringkas yang memuat rincian agenda, tempat, jam, dan sebagainya">${esc(st.ringkasan || '')}</textarea><span class="pesan-galat"></span></div>
       <div id="massal" ${st.massal ? '' : 'hidden'} class="kartu pad" style="display:flex;flex-direction:column;gap:8px" data-kolom="massal">
         <span class="label">Pengajuan massal — satu baris per tujuan (isi surat sama)</span><div id="massal-baris" style="display:flex;flex-direction:column;gap:8px"></div>
         <button type="button" class="tombol hantu" id="tambah-tujuan" style="align-self:flex-start">${ikon('tambah')} Tambah tujuan</button><span class="pesan-galat"></span></div>
@@ -209,13 +220,14 @@ function nilaiForm(f, st, desain) {
   const v = id => { const i = $('#' + id, f); return i ? i.value.trim() : ''; };
   if (desain) {
     const fmt = v('format');
-    return { jenis: 'Desain', perihal: v('perihal'), format_ukuran: fmt, substansi: v('substansi'), batas_keperluan: st.batas,
+    return { agenda_id: st.agenda_id || '', jenis: 'Desain', perihal: v('perihal'), format_ukuran: fmt, substansi: v('substansi'), batas_keperluan: st.batas,
       penempatan: v('penempatan') || (/IG|Instagram/i.test(fmt) ? 'Instagram feeds' : /Story|Reels/i.test(fmt) ? 'Instagram story/reels' : /Banner|Umbul/i.test(fmt) ? 'Backdrop/panggung' : ''),
       gaya: v('gaya'), bahasa_desain: v('bahasa'), jumlah_varian: v('varian'), durasi_video: v('durasi'), link_bahan_mentah: v('mentah'), link_referensi: v('refer'), link_draft: v('link1'), catatan_pemohon: v('catatan') };
   }
   const jalur2 = st.jalur === 2;
   const pdf = st.berkas.filter(b => /\.pdf$/i.test(b.file.name));
   const d = {
+    agenda_id: st.agenda_id || '',
     jenis: 'Surat', tipe: jalur2 ? (pdf.length && pdf.length === st.berkas.length ? 'siap_disign' : 'draft_saya') : 'buat_dari_nol',
     perihal: v('perihal'), kategori: st.jenis, ringkasan: jalur2 ? '' : v('ringkasan'), acara: st.acara,
     kegiatan_tanggal: st.acara ? v('k-tanggal') : '', kegiatan_waktu_mulai: st.acara ? v('k-waktu') : '', kegiatan_lokasi: st.acara ? v('k-lokasi') : '', kegiatan_nama: st.acara ? v('perihal') : '',

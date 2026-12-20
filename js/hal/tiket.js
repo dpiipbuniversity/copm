@@ -82,6 +82,7 @@ function infoGrid(p) {
     t('Format', esc(p.format_ukuran)); t('Penempatan', esc(p.penempatan)); t('Isi desain', esc(p.substansi)); t('Teks wajib (lama)', esc(p.teks_wajib));
     t('Gaya · bahasa', [p.gaya, p.bahasa_desain].filter(Boolean).map(esc).join(' · ')); t('Varian · durasi', [p.jumlah_varian, p.durasi_video].filter(Boolean).map(esc).join(' · '));
   }
+  if (p.agenda_id) t('Kegiatan', `<a href="#/kegiatan/${encodeURIComponent(p.agenda_id)}"><span class="kd w-magenta">[AGN]</span> Buka kegiatan, dana &amp; keperluan</a>`);
   t('Tenggat', p.batas_keperluan ? fTanggal(p.batas_keperluan, true) : '');
   t('Estimasi selesai', p.estimasi_selesai ? fTanggal(p.estimasi_selesai) : '');
   ['link_draft', 'link_referensi', 'link_bahan_mentah'].forEach(k => { if (p[k]) t({ link_draft: 'Tautan draf', link_referensi: 'Referensi', link_bahan_mentah: 'Bahan mentah' }[k], `<a href="${esc(p[k])}" target="_blank" rel="noopener">${esc(p[k])}</a>`); });

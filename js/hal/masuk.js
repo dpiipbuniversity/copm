@@ -9,10 +9,12 @@ export async function render(w, app) {
   let i = 0; const urut = () => `--i:${i++}`;
   // v2.6: foto kegiatan (Pengaturan → foto_masuk, berkas di web/img/kegiatan/). Kosong = latar aurora.
   const pf = (app.ref && app.ref.pengaturan) || {};
-  const foto = String(pf.foto_masuk || '').split(',').map(x => x.trim()).filter(x => /^[\w.-]+\.(webp|jpe?g|png)$/i.test(x)).slice(0, 12);
+  // v3.3: boleh tautan Drive (dinormalkan server jadi thumbnail w1200) atau nama berkas di web/img/kegiatan/
+  const foto = String(pf.foto_masuk || '').split(',').map(x => x.trim()).filter(x => /^[\w.-]+\.(webp|jpe?g|png)$/i.test(x) || /^https:\/\/drive\.google\.com\/thumbnail\?id=[\w-]+&sz=w\d+$/.test(x)).slice(0, 12);
+  const srcFoto = x => /^https:/.test(x) ? x : 'img/kegiatan/' + x;
   const detik = Math.min(30, Math.max(6, Number(pf.foto_masuk_detik) || 10));
   const kolomFoto = sisi => { const f = foto.filter((_, i) => (i % 2 === 0) === (sisi === 'kiri')); if (!f.length) return '';
-    return `<div class="foto-masuk ${sisi} n${Math.min(6, f.length)}" aria-hidden="true" style="--d:${detik}s;--n:${f.length}">${f.map((x, i) => `<img src="img/kegiatan/${esc(x)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" style="animation-delay:${-(i * detik) + (sisi === 'kanan' ? detik / 2 : 0)}s">`).join('')}</div>`; };
+    return `<div class="foto-masuk ${sisi} n${Math.min(6, f.length)}" aria-hidden="true" style="--d:${detik}s;--n:${f.length}">${f.map((x, i) => `<img src="${esc(srcFoto(x))}" referrerpolicy="no-referrer" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" style="animation-delay:${-(i * detik) + (sisi === 'kanan' ? detik / 2 : 0)}s">`).join('')}</div>`; };
   w.innerHTML = `<div class="masuk-latar${foto.length ? ' mode-foto' : ''}">
     ${foto.length ? kolomFoto('kiri') + kolomFoto('kanan') : ''}
     <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>

@@ -64,8 +64,14 @@ const P = {
   kembali: '<path d="M15 6l-6 6 6 6"/>', cek: '<path d="M5 12l5 5 9-10"/>', tambah: '<path d="M12 5v14M5 12h14"/>', cari: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   bulan: '<path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/>', matahari: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
   keluar: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>', tautan: '<path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1"/><path d="M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/>',
-  unduh: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v2h16v-2"/>', tutup: '<path d="M6 6l12 12M18 6L6 18"/>', jam: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'
+  unduh: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v2h16v-2"/>', tutup: '<path d="M6 6l12 12M18 6L6 18"/>', jam: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>', piala: '<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8"/>',
+  koin: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>'
 };
+// v3.3: daftar jenis surat (sesuai E-Office, sama dengan server) & daftar ekosistem dari data pengguna
+export const JENIS_SURAT = ['Surat Umum', 'Surat Keputusan', 'Surat Tugas', 'Memo', 'Permohonan', 'Pemberitahuan', 'Lain-lain'];
+export const daftarEkosistem = app => [...new Set(((app.ref && app.ref.pengguna) || []).map(u => String(u.ekosistem || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+export const fRp = v => v === '' || v === null || v === undefined ? '—' : 'Rp' + Number(String(v).replace(/[^\d]/g, '') || 0).toLocaleString('id-ID');
 export const ikon = (n, ukuran = 18) => `<svg aria-hidden="true" width="${ukuran}" height="${ukuran}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 export const HIAS = `<svg class="hias" aria-hidden="true" width="260" height="260" viewBox="0 0 260 260"><defs><linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#233A90"/><stop offset="1" stop-color="#38BDF8"/></linearGradient><linearGradient id="hg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F97316"/></linearGradient></defs><circle cx="130" cy="130" r="118" fill="none" stroke="url(#hg1)" stroke-width="1.5" opacity=".35"/><circle cx="130" cy="130" r="88" fill="none" stroke="url(#hg1)" stroke-width="1.5" opacity=".5"/><circle cx="130" cy="130" r="58" fill="none" stroke="url(#hg2)" stroke-width="1.5" opacity=".7"/><circle cx="188" cy="130" r="10" fill="url(#hg2)"/><circle cx="76" cy="188" r="6" fill="url(#hg1)"/></svg>`;
 

@@ -38,7 +38,8 @@ const RUTE = {
   masuk: () => import('./hal/masuk.js'), beranda: () => import('./hal/beranda.js'), ajukan: () => import('./hal/ajukan.js'),
   tiket: () => import('./hal/tiket.js'), arsip: () => import('./hal/arsip.js'), nomor: () => import('./hal/nomor.js'),
   direktori: () => import('./hal/direktori.js'), lainnya: () => import('./hal/lainnya.js'), pengguna: () => import('./hal/pengguna.js'),
-  tim: () => import('./hal/tim.js'), program: () => import('./hal/program.js'), kasus: () => import('./hal/kasus.js'), pusat: () => import('./hal/pusat.js')
+  tim: () => import('./hal/tim.js'), dana: () => import('./hal/dana.js'), kegiatan: () => import('./hal/kegiatan.js'),
+  hibah: () => import('./hal/hibah.js'), usulan: () => import('./hal/usulan.js')
 };
 const MENU = [['beranda', 'Beranda', 'rumah'], ['arsip', 'Arsip', 'arsip'], ['nomor', 'Nomor surat', 'nomor'], ['direktori', 'Direktori', 'orang'], ['lainnya', 'Lainnya', 'lain']];
 
@@ -50,16 +51,19 @@ export function pergi(jalur) { if (location.hash !== '#/' + jalur) location.hash
 
 function kerangka(aktif) {
   const tambahan = [['tim', 'Tim DPI', 'orang']];
-  if (app.fitur('modul_program') && app.izin('program_lihat')) tambahan.unshift(['program', 'Program', 'arsip'], ['pusat', 'SK & Pencairan', 'nomor']);
+  if (app.ref && app.ref.pengaturan && app.ref.pengaturan.modul_dana !== 'tidak' && app.izin('dana_ajukan')) tambahan.push(['dana', 'Kegiatan & Dana', 'kalender']);
+  if (app.fitur('modul_program') && app.izin('hibah_lihat')) tambahan.push(['hibah', 'Hibah', 'piala']);
   const daftar = cls => cls ? MENU : [...MENU.slice(0, 4), ...tambahan, MENU[4]];
-  const menu = (cls) => daftar(cls).map(([k, l, i]) => `<a href="#/${k}" ${aktif === k || (aktif === 'kasus' && k === 'program') ? 'aria-current="page"' : ''}>${ikon(i, cls ? 20 : 18)}<span>${l}</span></a>`).join('');
-  return `${lingkunganUji ? '<div class="pita-uji" role="status">LINGKUNGAN UJI · data di sini terpisah dari COPM yang dipakai staf · <a href="?lingkungan=produksi#/beranda">Kembali ke produksi</a></div>' : ''}<div class="kerangka-app">
+  const induk = { kegiatan: 'dana', usulan: 'hibah' };
+  const menu = (cls) => daftar(cls).map(([k, l, i]) => `<a href="#/${k}" title="${l}" ${aktif === k || induk[aktif] === k ? 'aria-current="page"' : ''}>${ikon(i, cls ? 20 : 18)}<span>${l}</span></a>`).join('');
+  return `${lingkunganUji ? '<div class="pita-uji" role="status">LINGKUNGAN UJI · data di sini terpisah dari COPM yang dipakai staf · <a href="?lingkungan=produksi#/beranda">Kembali ke produksi</a></div>' : ''}<div class="kerangka-app${sisiLipat() ? ' sisi-lipat' : ''}">
     <aside class="sisi" aria-label="Navigasi">
+      <button type="button" class="tombol-lipat" data-lipat aria-label="${sisiLipat() ? 'Buka' : 'Lipat'} menu samping (Ctrl B)" aria-expanded="${!sisiLipat()}" title="Lipat / buka menu (Ctrl B)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="panah-lipat" d="M15 10l-2 2 2 2"/></svg></button>
       <a class="merek" href="#/beranda"><img src="img/emblem.webp" alt="Emblem IPB" width="36" height="36"><span><b>COPM</b><span>Direktorat Pendidikan Internasional</span></span></a>
       <button type="button" class="tombol-cari-global" data-cari-global>${ikon('cari', 16)}<span>Cari semua</span><kbd>Ctrl K</kbd></button>
       <nav class="nav" aria-label="Menu utama">${menu()}</nav>
       <div class="pengguna-kartu"><a href="#/lainnya" class="ke-akun" title="Pengaturan akun"><span class="avatar">${esc(inisial(app.nama))}</span>
-        <span style="min-width:0;flex:1"><b class="potong" style="display:block;font-size:13px">${esc(app.nama)}</b><span class="meta">${({ admin: 'Admin', pimpinan: 'Pimpinan', keuangan: 'Keuangan', evaluator: 'Evaluator' })[app.peran] || 'Staf'}${demo() ? ' · demo' : ''}${lingkunganUji ? ' · UJI' : ''} · Akun →</span></span></a>
+        <span style="min-width:0;flex:1"><b class="potong" style="display:block;font-size:13px">${esc(app.nama)}</b><span class="meta">${({ admin: 'Admin', pimpinan: 'Pimpinan', keuangan: 'Keuangan' })[app.peran] || 'Staf'}${demo() ? ' · demo' : ''}${lingkunganUji ? ' · UJI' : ''} · Akun →</span></span></a>
         <button class="tombol ikon hantu" type="button" data-tema aria-label="Ganti tema terang/gelap">${ikon(document.documentElement.dataset.tema === 'gelap' ? 'matahari' : 'bulan')}</button></div>
     </aside>
     <main class="utama" id="isi" tabindex="-1"><div class="wadah" id="halaman"></div>
@@ -96,6 +100,22 @@ async function tampil() {
   const u = document.getElementById('ukur-ms'); if (u) { const w = waktuTerakhir(); u.textContent = `server ${w.server} ms · total ${w.total} ms`; }
   segarkanLonceng();
 }
+
+// v3.3: sidebar bisa dilipat jadi rel ikon. Animasi lewat View Transitions (snapshot → transform/opacity), tanpa animasi lebar.
+function sisiLipat() { try { return localStorage.getItem('copm_sisi') === 'lipat'; } catch (e) { return false; } }
+function lipatSisi() {
+  const k = document.querySelector('.kerangka-app'); if (!k) return;
+  const ganti = () => {
+    const lipat = !k.classList.contains('sisi-lipat');
+    k.classList.toggle('sisi-lipat', lipat);
+    try { localStorage.setItem('copm_sisi', lipat ? 'lipat' : 'buka'); } catch (e) {}
+    const b = k.querySelector('[data-lipat]'); if (b) { b.setAttribute('aria-expanded', String(!lipat)); b.setAttribute('aria-label', (lipat ? 'Buka' : 'Lipat') + ' menu samping (Ctrl B)'); }
+  };
+  const tenang = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (document.startViewTransition && !tenang) document.startViewTransition(ganti); else ganti();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-lipat]')) lipatSisi(); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && app.sesi) { e.preventDefault(); lipatSisi(); } });
 
 function gantiTema() {
   const baru = document.documentElement.dataset.tema === 'gelap' ? 'terang' : 'gelap';
