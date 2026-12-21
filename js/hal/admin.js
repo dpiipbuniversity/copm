@@ -311,7 +311,7 @@ async function panelSistem(panel, app) {
   const statusSinkron = async () => {
     try { const s = await api('statusSistem'); let n = {}; try { n = JSON.parse(s.meta.sinkron_nomor || '{}'); } catch (e) {}
       const rin = (k, label, f) => { let x = {}; try { x = JSON.parse(s.meta[k] || '{}'); } catch (e) {} return x.waktu ? `<br>${label}: ${esc(fTanggalWaktu(x.waktu))} · ${x.ok ? f(x) : '<b>gagal</b> · ' + esc(x.pesan || '')}${x.mode ? ` · mode ${esc(x.mode)}` : ''}` : `<br>${label}: belum pernah`; };
-      const tambahan = rin('sinkron_dana', 'Dana', x => `${x.dibaca} baris dibaca, ${x.baru} baru, ${x.diperbarui} diperbarui${x.ditulis || x.ditambah ? `, ${x.ditulis} ditulis & ${x.ditambah} ditambah ke sheet` : ''}${x.bentrok ? `, ${x.bentrok} bentrok` : ''}`)
+      const tambahan = rin('sinkron_dana', 'Dana', x => `${x.dibaca} baris dibaca, ${x.baru} baru, ${x.diperbarui} diperbarui${x.terkunci ? `, ${x.terkunci} tab terkunci dilewati` : ''}${x.ditulis || x.ditambah ? `, ${x.ditulis} ditulis & ${x.ditambah} ditambah ke sheet` : ''}${x.bentrok ? `, ${x.bentrok} bentrok` : ''}`)
         + rin('sinkron_surat', 'Kebutuhan surat', x => `${x.dibaca} baris dibaca, ${x.baru} baru, ${x.diperbarui} diperbarui${x.ditulis ? `, ${x.ditulis} ditulis ke sheet` : ''}${x.bentrok ? `, ${x.bentrok} bentrok` : ''}`);
       $('#sinkron-status', panel).innerHTML = (n.waktu ? `Terakhir: ${esc(fTanggalWaktu(n.waktu))} · ${n.ok ? 'berhasil' : '<b>gagal</b>'}${n.ok ? ` · ${n.baru || 0} nomor baru, ${n.diperbarui || 0} diperbarui${n.ditulis ? `, ${n.ditulis} ditulis ke sheet` : ''}` : ' · ' + esc(n.pesan || '')}` : 'Nomor: belum pernah tercatat.') + tambahan;
       $('#status-sistem', panel).innerHTML = `Versi ${esc(s.versi)} · ${Object.entries(s.jumlah).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}<br>Cermin Sheet terakhir: ${esc(s.meta.cermin_terakhir || '—')} · Cadangan terakhir: ${esc(s.meta.cadangan_terakhir || '—')}`;
@@ -325,7 +325,7 @@ async function panelSistem(panel, app) {
       const r = await sinkronSekarang(), n = r.nomor || {};
       sibuk.ok('Selesai');
       const ok = x => !x || typeof x === 'string' || x.ok;
-      const ring = (x, label) => typeof x === 'string' ? `${label}: ${x}` : x ? `${label}: ${x.ok ? `${x.baru || 0} baru, ${x.diperbarui || 0} diperbarui${x.ditulis ? `, ${x.ditulis} ditulis` : ''}` : 'gagal (' + x.pesan + ')'}` : '';
+      const ring = (x, label) => typeof x === 'string' ? `${label}: ${x}` : x ? `${label}: ${x.ok ? `${x.baru || 0} baru, ${x.diperbarui || 0} diperbarui${x.terkunci ? `, ${x.terkunci} tab terkunci dilewati` : ''}${x.ditulis ? `, ${x.ditulis} ditulis` : ''}` : 'gagal (' + x.pesan + ')'}` : '';
       toast(['Sinkron selesai.', ring(n, 'Nomor'), ring(r.dana, 'Dana'), ring(r.surat, 'Kebutuhan surat')].filter(Boolean).join(' · '), { galat: !(ok(n) && ok(r.dana) && ok(r.surat)), lama: 12000 });
       await app.segarkanRef().catch(() => {}); document.dispatchEvent(new CustomEvent('copm:data-berubah')); statusSinkron();
     } catch (x) { sibuk.gagal(); toast(x.message, { galat: true, lama: 9000 }); }
